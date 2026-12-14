@@ -1,189 +1,477 @@
 # RJi.Mvvm.Wpf
 
-基于 `CommunityToolkit.Mvvm` 和 `Microsoft.Extensions.DependencyInjection` 的轻量级 WPF MVVM 框架，支持 `.NET 8.0` 和 `.NET Framework 4.8`。
+[English](README.en.md)
 
-> **⚠️ 目标 .NET Framework 4.8 必须使用 SDK 风格项目**
->
-> 本文档介绍的**所有源码生成器**（包括 CT.Mvvm 的 `[ObservableProperty]`、`[RelayCommand]` 和框架自身的 `[NavigationTarget]`、`[DialogTarget]`、DI 特性等）均依赖 **C# 8.0+** 及 NuGet 分析器自动加载机制。传统 `packages.config` + 旧式 csproj 无法满足此要求，必须手动转为 SDK 风格。
->
-> **操作步骤：**
->
-> 1. 找到 `.csproj` 文件，右键 → **打开并编辑 .csproj**，**删除全部内容**
-> 2. **粘贴以下内容**，替换原内容：
->
-> ```xml
-> <Project Sdk="Microsoft.NET.Sdk">
->   <PropertyGroup>
->     <OutputType>WinExe</OutputType>
->     <TargetFramework>net48</TargetFramework>
->     <LangVersion>latest</LangVersion>
->     <Nullable>enable</Nullable>
->     <UseWPF>true</UseWPF>
->     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
->   </PropertyGroup>
->   <ItemGroup>
->     <PackageReference Include="RJi.Mvvm.Wpf" Version="..." />
->   </ItemGroup>
-> </Project>
-> ```
->
-> 3. **删除 `packages.config`** 文件（如存在）
-> 4. 重新生成解决方案
->
-> > .NET 8.0 项目无此限制，SDK 风格已是默认格式。
+> 基于 `CommunityToolkit.Mvvm` + `Microsoft.Extensions.DependencyInjection` 的轻量级 WPF MVVM 框架，支持 .NET 8.0 / .NET Framework 4.8，面向中小型项目（尤其工控上位机）的单页导航。
 
-## 核心特性
+采用 `ContentControl` 区域切换：每个区域同时只显示一个视图，View–ViewModel 在启动时显式注册，**运行时零反射解析**。
 
-- **MVVM 集成**: 基于 `CommunityToolkit.Mvvm`，内置信使服务支持。
-- **零反射**: 所有 View-ViewModel 绑定通过泛型键值方法在启动时显式注册。
-- **导航系统**: 视图区域、生命周期管理、历史记录和视图缓存。
-- **对话框窗口**: 内置 `DialogWindow`，支持生命周期钩子和自定义窗口。
-- **源码生成器**: 集成 CT.Mvvm 源码生成器（`[ObservableProperty]`、`[RelayCommand]` 等），并额外提供 `[NavigationTarget]`、`[DialogTarget]`、DI 特性等框架级生成器。
+## 安装
+
+```bash
+dotnet add package RJi.Mvvm.Wpf
+```
+
+- **目标框架**：.NET 8.0（推荐）/ .NET Framework 4.8
+- **依赖**：`CommunityToolkit.Mvvm`、`Microsoft.Extensions.DependencyInjection`（自动引入）
+
+> ⚠️ **net48 必须用 SDK 风格项目**：本文所有源码生成器（CT.Mvvm 与框架自带特性）依赖 C# 8.0+ 与 NuGet 分析器自动加载，旧式 `packages.config` + csproj 不支持。清空 `.csproj` 粘贴下方骨架、删除 `packages.config` 后重新生成；net8.0 无需处理。
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="RJi.Mvvm.Wpf" Version="..." />
+  </ItemGroup>
+</Project>
+```
+
+---
 
 ## 快速开始
 
-### 引用命名空间
+### App.xaml
 
-**App.xaml 使用 RJiApplication 作为根元素：**
+根元素换成 `RJiApplication`，**删除 `StartupUri`**（否则会多开一个窗口）。XAML 只需引用一次命名空间：
 
 ```xml
 <rj:RJiApplication x:Class="MyApp.App"
                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                   xmlns:rj="http://rji.mvvm.wpf/views"
-                   xmlns:local="clr-namespace:MyApp">
-
+                   xmlns:rj="http://rji.mvvm.wpf/views">
     <rj:RJiApplication.Resources>
         <!-- 应用资源 -->
     </rj:RJiApplication.Resources>
 </rj:RJiApplication>
 ```
 
-> **重要**：必须**删除 `StartupUri` 属性**，否则会导致应用启动两个窗口（一个来自 `StartupUri`，一个来自 `CreateShell()`）。框架通过 `CreateShell()` 方法创建主窗口。
-
-**命名空间说明：**
-
-框架已通过 `AssemblyInfo.cs` 将所有相关 CLR 命名空间统一映射到单个 XML 命名空间，因此只需要在 XAML 中引用一次：
-
-```xml
-xmlns:rj="http://rji.mvvm.wpf/views"
-```
-
-**C# 代码中需要的 using 语句：**
+### App.xaml.cs
 
 ```csharp
-using RJi.Mvvm.Wpf;              // 核心应用类 RJiApplication
-using RJi.Mvvm.Wpf.IoC;          // 服务注册扩展方法
-using RJi.Mvvm.Wpf.Navigation;   // 导航相关接口和类
-using RJi.Mvvm.Wpf.Dialogs;      // 对话框相关接口和类
-```
-
-## 创建应用
-
-```csharp
-using RJi.Mvvm.Wpf;
-using RJi.Mvvm.Wpf.IoC;
+using RJi.Mvvm.Wpf;              // RJiApplication
+using RJi.Mvvm.Wpf.IoC;          // 注册扩展方法
 using Microsoft.Extensions.DependencyInjection;
 
 public class App : RJiApplication
 {
     protected override void ConfigureServices(IServiceCollection services)
     {
-        // 注册导航视图及其 ViewModel
-        services.AddViewToNavigation<HomeView, HomeViewModel>();
-        services.AddViewToNavigation<SettingsView, SettingsViewModel>();
-
-        // 注册对话框视图
-        services.AddViewToDialog<ConfirmDialogView, ConfirmDialogViewModel>();
-        services.AddViewToDialog<AboutDialogView, AboutDialogViewModel>();
-
-        // 注册自定义对话框窗口（可选）
-        services.AddDialogWindow<CustomDialogWindow>();
+        services.AddViewToNavigation<HomeView, HomeViewModel>();        // 注册导航视图
+        services.AddGeneratedRegistrations();                           // 应用生成器产出（见"源码生成器"）
     }
 
-    /// <summary>
-    /// 创建应用主窗口（启动画面）
-    /// </summary>
-    /// <returns>返回一个 Window 实例作为应用的主窗口</returns>
-    protected override Window CreateShell() => new MainWindow();
+    protected override Window CreateShell() => new MainWindow();        // 主窗口
 }
 ```
 
-### 容器默认服务
+### MainWindow.xaml 定义区域
 
-框架基于 [`Microsoft.Extensions.DependencyInjection`](https://learn.microsoft.com/zh-cn/dotnet/core/extensions/dependency-injection/usage) 构建依赖注入容器。在 `RJiApplication` 初始化时自动注册以下服务：
+```xml
+<!-- 只有 ContentControl 能作为视图区域 -->
+<ContentControl rj:ViewZone.Name="Main" />
+```
 
-| 服务接口             | 说明                                        |
-| -------------------- | ------------------------------------------- |
-| `INavigationService` | 导航服务（Singleton）                       |
-| `IDialogService`     | 对话框服务（Singleton）                     |
-| `IDispatcherMessenger` | CommunityToolkit.Mvvm 信使（带 UI 线程调度 + DispatchMode 支持）（Singleton） |
-| `IUIDispatcher`      | UI 线程调度器（Singleton）                  |
-| `IServiceProvider`   | 依赖注入容器                                |
-
-> **注意**：`IDispatcherMessenger` 已预注册（继承 `IMessenger`），可直接在 ViewModel 中通过构造函数注入使用。详见[信使与 UI 线程调度](#信使与-ui-线程调度)。
-
-### CommunityToolkit.Mvvm 用法
-
-框架基于 [`CommunityToolkit.Mvvm`](https://learn.microsoft.com/zh-cn/dotnet/communitytoolkit/mvvm/) 构建，核心用法：
-
-> **前提**：目标 net48 需先按文档开头的说明配置 SDK 风格项目，否则以下 CT.Mvvm 源码生成器无效。
+### 导航
 
 ```csharp
-public partial class HomeViewModel : ObservableObject
+var nav = ServiceProvider.GetRequiredService<INavigationService>();
+nav.NavigateTo("Main", "Views.Home");   // 区域名 + 视图 key
+```
+
+---
+
+# 一、注册
+
+框架提供两种注册方式，可混用。**手动注册**适合少量视图或需要自定义生命周期；**生成器注册**适合视图多、想省样板代码。
+
+## 手动注册
+
+命名空间 `RJi.Mvvm.Wpf.IoC`，在 `ConfigureServices` 中调用：
+
+| 方法 | 泛型约束 | 说明 |
+| ---- | -------- | ---- |
+| `AddViewToNavigation<TView,TViewModel>(key?)` | `TView : UserControl`, `TViewModel : class` | 注册导航视图 + ViewModel |
+| `AddViewToDialog<TView,TViewModel>(key?)` | `TView : UserControl`, `TViewModel : class, IDialogLifecycle` | 注册对话框视图 + ViewModel |
+| `AddDialogWindow<TWindow>(key?)` | `TWindow : Window, IDialogWindow` | 注册自定义对话框窗口 |
+
+```csharp
+services.AddViewToNavigation<HomeView, HomeViewModel>();              // 默认 key：Views.HomeView
+services.AddViewToNavigation<SettingsView, SettingsVM>("settings");   // 自定义 key
+services.AddViewToDialog<ConfirmView, ConfirmVM>();                   // ViewModel 必须实现 IDialogLifecycle
+services.AddDialogWindow<MyDialogWindow>();                           // 自定义窗口
+services.AddDialogWindow<PopupWindow>("popup");                       // 带 key，可注册多个
+```
+
+> **默认 key 规则**：`{视图命名空间末段}.{视图类型名}`，如 `Views.HomeView`。导航/对话框视图只支持 `UserControl` 与 `ContentControl`，不支持 `Window` / `Page`。
+
+## 生成器注册
+
+在类上打特性，`ConfigureServices` 中调用一次 `AddGeneratedRegistrations()` 即可，无需逐个手写。详见[源码生成器](#三源码生成器)。
+
+```csharp
+[NavigationTarget]
+public partial class HomeViewModel : ObservableObject { }
+
+protected override void ConfigureServices(IServiceCollection services)
 {
-    // [ObservableProperty] → 自动生成 INotifyPropertyChanged
-    [ObservableProperty]
-    private string _title = "Home";
-
-    partial void OnTitleChanged(string value) => /* 响应变化 */;
-
-    // [RelayCommand] → 自动生成 ICommand 属性（方法名 + Command）
-    [RelayCommand]
-    private void Navigate() { }                         // 无参
-
-    [RelayCommand]
-    private void Open(string path) { }                  // 带参
-
-    [RelayCommand(CanExecute = nameof(CanSave))]
-    private void Save() { }                             // 带 CanExecute
-
-    private bool CanSave => true;
-}
-
-// 不使用源码生成器时，无需 partial 关键字，也无分部方法：
-public class ManualViewModel : ObservableObject
-{
-    private string _title = "";
-    public string Title
-    {
-        get => _title;
-        set => SetProperty(ref _title, value);
-    }
-
-    public ICommand NavigateCommand { get; }
-    public ICommand OpenCommand { get; }
-    public ICommand SaveCommand { get; }
-
-    public ManualViewModel()
-    {
-        NavigateCommand = new RelayCommand(OnNavigate);
-        OpenCommand = new RelayCommand<string>(OnOpen);
-        SaveCommand = new RelayCommand(OnSave, CanSave);
-    }
-
-    private void OnNavigate() { }
-    private void OnOpen(string path) { }
-    private void OnSave() { }
-    private bool CanSave() => true;
+    services.AddGeneratedRegistrations();   // 自动注册所有带特性的类（需 using RJi.Mvvm.Wpf.IoC;）
 }
 ```
 
-**信使**（支持自动 UI 线程调度）：
+> **注册通用规则**：
+>
+> - **Key 冲突**：同一 key 注册不同视图类型抛 `InvalidOperationException`；相同视图类型重复注册被忽略。
+> - **DataContext 优先级**：View 已有 `DataContext`（XAML 或手动设置）时不使用注册的 ViewModel，支持 View-First。
+> - **生命周期**：扩展方法注册的视图均为瞬态（Transient）；需要 Singleton / Scoped 时直接在容器手动注册，**无需关注注册顺序**。
 
-> **⚠️ 必须使用注入的 `IDispatcherMessenger`**（而非直接使用 `WeakReferenceMessenger.Default`），否则 handler 不会自动切到 UI 线程。`IDispatcherMessenger` 提供了配套的 `Send<TMessage>()` 扩展方法，确保 token 一致、消息正确送达。
+---
 
-框架的 `IDispatcherMessenger` 包装了 `WeakReferenceMessenger.Default`，从后台线程发消息时，**handler 自动在 UI 线程执行**，无需手动 `Dispatcher.Invoke`。
+# 二、API 总览
+
+## RJiApplication
+
+| 成员 | 类型 | 说明 |
+| ---- | ---- | ---- |
+| `ServiceProvider` | 属性 `IServiceProvider` | 全局容器（即 `Ioc.Default`） |
+| `ConfigureServices` | 抽象方法 | 注册应用服务，必须实现 |
+| `CreateShell` | 抽象方法 | 创建主窗口，必须实现 |
+| `ConfigureDefaultServices` | 虚方法 | 注册默认服务（信使 / 对话框 / 导航），一般无需重写 |
+| `Initialize` / `InitializeShell` | 虚方法 | 初始化容器与主窗口 |
+| `OnInitialized` / `OnStartup` / `OnExit` | 虚方法 | 生命周期钩子 |
+
+```csharp
+public class App : RJiApplication
+{
+    protected override void ConfigureServices(IServiceCollection services)
+    {
+        // 默认服务已由 ConfigureDefaultServices 注册，直接注入即可使用：
+        // INavigationService / IDialogService / IDispatcherMessenger / IUIDispatcher
+        services.AddSingleton<IMyService, MyService>();
+    }
+
+    protected override Window CreateShell() => new MainWindow();
+
+    protected override void InitializeShell(Window shell)
+    {
+        base.InitializeShell(shell);
+        ((MainWindow)shell).ViewModel = ServiceProvider.GetRequiredService<MainViewModel>();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        // 清理逻辑
+        base.OnExit(e);
+    }
+}
+```
+
+---
+
+## ViewZone（XAML 附加属性）
+
+| 附加属性 | 类型 | 说明 |
+| -------- | ---- | ---- |
+| `rj:ViewZone.Name` | `string` | 把 `ContentControl` 标记为具名视图区域 |
+
+```xml
+<!-- 只能设在 ContentControl 上；其他控件抛 ViewInitializationException -->
+<ContentControl rj:ViewZone.Name="Main" />
+```
+
+> 区域在 `Loaded` 时注册、`Unloaded` 时注销；同名区域重复注册抛 `ViewZoneAlreadyRegisteredException`。
+
+---
+
+## INavigationService
+
+| 方法 | 说明 |
+| ---- | ---- |
+| `NavigateTo(zone, key, parameters, callback)` | 核心签名：导航到指定区域的目标视图 |
+| `SetInitialView(zone, key, parameters)` | 设置初始视图：跳过确认、不记历史、不触发 OnNavigationExit |
+| `NavigateTo(zone, key)` | 便捷重载：无参数无回调 |
+| `NavigateTo(zone, key, parameters)` | 便捷重载：带参数无回调 |
+| `NavigateTo(zone, key, callback)` | 便捷重载：无参数带回调 |
+| `SetInitialView(zone, key)` | 便捷重载：无参数 |
+
+```csharp
+INavigationService nav = ServiceProvider.GetRequiredService<INavigationService>();
+
+nav.NavigateTo("Main", "Views.Home");                              // 最简：区域名 + 视图 key
+
+// 完整签名：参数 + 回调
+nav.NavigateTo(
+    "Main",                                          // 目标视图区域
+    "Views.Detail",                                  // 目标视图注册键
+    new NavigationParameters { { "userId", 123 } },  // 导航参数
+    result =>                                        // 完成回调
+    {
+        if (result.Status == NavigationStatus.SuccessWithHistory)
+            result.Context.History?.GoBack();        // 从结果取历史服务
+    });
+
+nav.SetInitialView("Main", "Views.Home");            // 启动时设置初始视图
+```
+
+> 上述 4 个 `NavigateTo` / 2 个 `SetInitialView` 重载只是省略参数或回调，行为与完整签名一致——**参数省略时传 null，回调省略时不调用**。异常见[异常处理](#异常处理)。
+
+---
+
+## NavigationParameters
+
+继承 `Dictionary<string, object>`，增加泛型取值与查询字符串构造。
+
+| 成员 | 说明 |
+| ---- | ---- |
+| `NavigationParameters()` | 空集合 |
+| `NavigationParameters("id=1&name=Test")` | 从查询字符串构造 |
+| `GetValue<T>(key)` | 取值；不存在或类型不符返回 `default` |
+| `TryGetValue<T>(key, out value)` | 安全取值，返回是否成功 |
+
+```csharp
+var p = new NavigationParameters { { "id", 1 }, { "name", "Test" } };  // 字典初始化器
+var p2 = new NavigationParameters("id=1&name=Test");                   // 查询字符串（值为字符串）
+
+int? id = p.GetValue<int>("id");                                      // 强类型取值
+if (p.TryGetValue<string>("name", out var name))
+    Console.WriteLine(name);
+```
+
+> ⚠️ 查询字符串构造出的值都是字符串，`GetValue<int>` 会返回 `default`；需要强类型时请用字典初始化器。
+
+**NavigationContext / NavigationResult / NavigationStatus：**
+
+| 类型 | 成员 |
+| ---- | ---- |
+| `NavigationContext` | `ViewZoneName`、`ViewKey`、`Parameters`、`History` |
+| `NavigationResult` | `Status`、`Context`、`Exception`、`ErrorMessage` |
+| `NavigationStatus` | `Success`、`SuccessWithHistory`、`ViewNotFound`、`ViewZoneNotFound`、`Canceled`、`InvalidContentHost`、`ViewInitializationFailed` |
+
+```csharp
+// NavigationContext 由框架创建并传给生命周期方法 / 回调
+public void OnNavigationEnter(NavigationContext ctx)
+{
+    string zone = ctx.ViewZoneName;                  // 目标区域
+    int id = ctx.Parameters?.GetValue<int>("id") ?? 0;  // 参数
+    ctx.History?.Clear();                            // 历史服务
+}
+
+// NavigationResult 由回调接收
+nav.NavigateTo("Main", "Views.A", null, result =>
+{
+    if (result.Status == NavigationStatus.ViewNotFound)
+        Console.WriteLine(result.ErrorMessage);      // 失败原因
+});
+```
+
+> `NavigationHistoryEntry`：`ViewZoneName`、`ViewKey`、`Parameters`、`Timestamp`（导航时间戳）。
+
+---
+
+## 导航生命周期接口
+
+三个接口可按需单独实现，无强制组合。
+
+| 接口 | 成员 | 说明 |
+| ---- | ---- | ---- |
+| `INavigationLifecycle` | `bool KeepAlive` | `true` 表示离开后保留实例（默认不保留） |
+| | `bool ShouldReuseInstance(ctx)` | 是否复用已有实例 |
+| | `void OnNavigationEnter(ctx)` | 进入视图时调用 |
+| | `void OnNavigationExit(ctx)` | 离开视图时调用 |
+| `IConfirmNavigationRequest` | `void ConfirmNavigationRequest(ctx, Action<bool> callback)` | 离开前确认；`callback(true)` 允许，`false` 取消 |
+| `IHistoryRecordable` | `bool RecordInHistory` | 是否把本次导航写入历史 |
+
+```csharp
+public class DetailViewModel : ObservableObject,
+    INavigationLifecycle, IConfirmNavigationRequest, IHistoryRecordable
+{
+    public bool KeepAlive => true;                                   // 缓存实例
+    public bool RecordInHistory => true;                             // 记入历史
+
+    public bool ShouldReuseInstance(NavigationContext ctx) => true; // 复用
+
+    public void OnNavigationEnter(NavigationContext ctx) { }        // 进入：初始化数据
+    public void OnNavigationExit(NavigationContext ctx) { }         // 离开：清理资源
+
+    // 异步确认：先弹框，再回调结果（true=允许离开，false=取消）
+    public void ConfirmNavigationRequest(NavigationContext ctx, Action<bool> callback)
+        => dialog.ShowDialog("Confirm", null,
+            r => callback(r.Result == ButtonResult.Yes));
+}
+```
+
+> ViewModel 实现 `IDisposable` 时，实例被缓存驱逐（`KeepAlive=false` 切走、LRU 满、区域卸载）会自动 `Dispose()`——在此处 `UnregisterAll` 信使订阅、停定时器。
+
+---
+
+## INavigationHistory
+
+| 成员 | 说明 |
+| ---- | ---- |
+| `CanGoBack` / `CanGoForward` | 是否可后退 / 前进 |
+| `BackStack` | 后退栈条目（最早 → 当前） |
+| `CurrentEntry` | 当前条目，历史为空时为 null |
+| `GoBack()` / `GoForward()` | 后退 / 前进，不可用时抛 `InvalidOperationException` |
+| `Clear()` | 清空全部历史 |
+
+```csharp
+nav.NavigateTo("Main", "Views.A", null, result =>
+{
+    var history = result.Context.History;
+    if (history is { CanGoBack: true }) history.GoBack();            // 先判断再调用
+    if (history is { CanGoForward: true }) history.GoForward();
+
+    foreach (var e in history?.BackStack ?? Enumerable.Empty<NavigationHistoryEntry>())
+        Console.WriteLine($"{e.ViewKey} @ {e.Timestamp:HH:mm:ss}");
+
+    history?.Clear();                                               // 如登出时清空
+});
+```
+
+> ⚠️ `GoBack()` / `GoForward()` 在 `CanGoXxx == false` 时抛异常，务必先判断。
+
+---
+
+## IDialogService
+
+| 方法 | 说明 |
+| ---- | ---- |
+| `Show(viewKey, parameters, callback, windowKey)` | 显示非模态对话框 |
+| `ShowDialog(viewKey, parameters, callback, windowKey)` | 显示模态对话框（阻塞 UI） |
+
+```csharp
+IDialogService dialog = ServiceProvider.GetRequiredService<IDialogService>();
+
+dialog.Show("Settings", new DialogParameters { { "tab", "general" } },
+    result => { /* 关闭后回调 */ });                       // 非模态
+
+dialog.ShowDialog("Confirm",                              // 模态
+    new DialogParameters { { "message", "确定删除？" } },   // 参数
+    result =>
+    {
+        if (result.Result == ButtonResult.Yes) { /* 确认 */ }
+    },
+    windowKey: "popup");                                   // 指定自定义窗口（可选）
+```
+
+> `Show` / `ShowDialog` 各有 8 个便捷重载，可省略参数、回调、`windowKey`（如 `Show("Settings")`、`Show("Settings", callback)`），行为与完整签名一致。**对话框 ViewModel 必须实现 `IDialogLifecycle`**，否则抛 `DialogLifecycleException`。
+
+---
+
+## IDialogLifecycle
+
+| 成员 | 说明 |
+| ---- | ---- |
+| `event Action<DialogResult> RequestClose` | ViewModel 触发它以请求关闭，携带结果 |
+| `bool CanCloseDialog()` | 是否允许关闭 |
+| `void OnDialogOpening(DialogParameters)` | 打开时调用，接收参数 |
+| `void OnDialogClosed()` | 关闭后调用，清理资源 |
+
+```csharp
+public partial class ConfirmVM : ObservableObject, IDialogLifecycle
+{
+    [ObservableProperty] private string _message = "";
+
+    public event Action<DialogResult> RequestClose = delegate { };
+
+    public bool CanCloseDialog() => true;
+
+    public void OnDialogOpening(DialogParameters p)
+        => Message = p.GetValue<string>("message") ?? "";             // 读取传入参数
+
+    public void OnDialogClosed() { }                                  // 清理
+
+    private void Confirm() => RequestClose(new DialogResult(ButtonResult.Yes));  // 请求关闭并回传结果
+    private void Cancel()  => RequestClose(new DialogResult(ButtonResult.No));
+}
+```
+
+**ButtonResult / DialogResult / DialogParameters：**
+
+| 类型 | 成员 |
+| ---- | ---- |
+| `ButtonResult` | `None`、`OK`、`Cancel`、`Yes`、`No` |
+| `DialogResult` | `Result`（ButtonResult）、`Parameters`（DialogParameters?） |
+| `DialogParameters` | 同 `NavigationParameters`：`GetValue<T>` / `TryGetValue<T>` / 查询字符串构造 |
+
+```csharp
+var result = new DialogResult(ButtonResult.OK,                        // 按钮结果
+    new DialogParameters { { "file", "a.txt" } });                    // 回传参数
+RequestClose?.Invoke(result);
+```
+
+---
+
+## IDialogWindow
+
+自定义窗口必须同时**继承 `Window` 并实现 `IDialogWindow`**。框架已内置 `DialogWindow`，通常无需自定义。
+
+| 成员 | 说明 |
+| ---- | ---- |
+| `DataContext` / `Content` / `Owner` / `Style` | 内容相关属性 |
+| `DialogResult` | WPF 标准结果（`bool?`） |
+| `Result` | 框架自定义结果（`DialogResult?`） |
+| `WindowStartupLocation` | 启动位置 |
+| `Closed` / `Closing` / `Loaded` | 窗口事件 |
+| `Show()` / `ShowDialog()` / `Close()` | 窗口行为 |
+
+```csharp
+public partial class MyDialogWindow : Window, IDialogWindow
+{
+    public MyDialogWindow() => InitializeComponent();
+    public DialogResult? Result { get; set; }                         // 必须实现
+}
+
+services.AddDialogWindow<MyDialogWindow>();                           // 注册后用 windowKey 指定
+```
+
+---
+
+## Dialog 附加属性（XAML）
+
+设置在**对话框内容视图（UserControl）**上，`DialogService` 读取后显式应用到窗口；默认窗口与自定义窗口都生效。
+
+| 附加属性 | 类型 | 说明 |
+| -------- | ---- | ---- |
+| `rj:Dialog.WindowStyle` | `Style` | 窗口样式（支持内联定义） |
+| `rj:Dialog.WindowStartupLocation` | `WindowStartupLocation` | 启动位置，默认 `CenterOwner` |
+
+```xml
+<UserControl x:Class="MyApp.Dialogs.ConfirmView"
+             xmlns:rj="http://rji.mvvm.wpf/views"
+             rj:Dialog.WindowStartupLocation="CenterOwner">
+    <rj:Dialog.WindowStyle>
+        <Style TargetType="Window">
+            <Setter Property="Width" Value="400" />
+            <Setter Property="Height" Value="250" />
+        </Style>
+    </rj:Dialog.WindowStyle>
+    <!-- 内容 -->
+</UserControl>
+```
+
+> 基于标准 WPF 依赖属性，理论上兼容 MaterialDesignThemes / MahApps.Metro / HandyControl；接入前建议实测。
+
+---
+
+## IUIDispatcher / IDispatcherMessenger
+
+| 接口 | 成员 | 说明 |
+| ---- | ---- | ---- |
+| `IUIDispatcher` | `Invoke(action, priority?)` | 同步调度到 UI 线程（已在 UI 线程则直接执行） |
+| | `Task InvokeAsync(action, priority?)` | 异步调度到 UI 线程 |
+| | `bool CheckAccess()` | 当前是否为 UI 线程 |
+| `IDispatcherMessenger` | 继承 `IMessenger` | 带 UI 线程自动调度的信使 |
+| 扩展方法 | `Register<T>(recipient, handler, mode?)` | 注册 handler，`mode` 默认 `UIThread` |
+| | `Send<T>(message)` | 发送，使用与 Register 一致的默认 token |
+
+`DispatchMode`：`UIThread`（默认，handler 自动切 UI 线程）/ `PublisherThread`（在发送方线程直接执行，无调度开销）。
 
 ```csharp
 public class DataViewModel
@@ -191,707 +479,251 @@ public class DataViewModel
     private readonly IDispatcherMessenger _messenger;
     public DataViewModel(IDispatcherMessenger messenger) => _messenger = messenger;
 
-    // 后台线程发 → handler 自动在 UI 线程执行
-    public void OnDataReceived(float value) =>
-        _messenger.Send(new DataUpdatedMessage(value));
+    // 后台线程发送 → handler 自动在 UI 线程执行
+    public void OnDataReceived(float value)
+        => _messenger.Send(new DataUpdatedMessage(value));
+
+    // 注册接收：可直接改绑定属性，无需 Dispatcher.Invoke
+    public void Subscribe() => _messenger.Register<DataUpdatedMessage>(this,
+        (r, m) => Value = m.Value, DispatchMode.UIThread);
 }
 
-// 收方 — 更新 binding 安全
-public class DisplayViewModel
-{
-    public DisplayViewModel(IDispatcherMessenger messenger) =>
-        messenger.Register<DataUpdatedMessage>(this, (r, m) =>
-        {
-            DataValue = m.Value; // 不用 Dispatcher.Invoke
-        });
-}
+public record DataUpdatedMessage(float Value);
 
-public class DataUpdatedMessage(float value)
-{
-    public float Value { get; } = value;
-}
+// 需要手动调度时注入 IUIDispatcher
+await dispatcher.InvokeAsync(() => Text = "更新");
 ```
 
-**指定线程调度模式**：注册时可通过 `DispatchMode` 控制 handler 是否自动切到 UI 线程：
+> ⚠️ **必须用注入的 `IDispatcherMessenger`**，不能用 `WeakReferenceMessenger.Default`，否则 handler 不会自动切 UI 线程；`Send` 也用配套扩展方法，保证 token 一致。
 
-```csharp
-// 默认模式：自动切 UI 线程（和上述示例相同）
-messenger.Register<Msg>(this, handler);
-messenger.Register<Msg>(this, handler, DispatchMode.UIThread);
+---
 
-// 发布者线程执行：handler 在 Send 所在的线程直跑，不做任何调度
-messenger.Register<Msg>(this, handler, DispatchMode.PublisherThread);
-```
+# 三、源码生成器
 
-> `DispatchMode.PublisherThread` 适用于日志记录、缓存更新等不需要碰 UI 的场景——handler 直接执行，没有调度开销。
+框架含一个 Roslyn 增量生成器，编译期产出注册代码，**消除手动注册样板**。命名空间均为 `RJi.Mvvm.Wpf`。
 
-> **手动调度**：`IUIDispatcher` 也已注册到容器，封装了 `Application.Current.Dispatcher`，需要时可注入使用。
+> ⚠️ net48 需先按[安装](#安装)转为 SDK 风格项目，否则生成器不生效。
 
-> **完整文档**：[CommunityToolkit.Mvvm](https://learn.microsoft.com/en-us/dotnet/communitytoolkit/mvvm/)
+## 注册步骤
 
-### 定义视图区域
-
-```xml
-<!-- MainWindow.xaml -->
-<Window x:Class="MyApp.MainWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:rj="http://rji.mvvm.wpf/views">
-
-    <Grid>
-        <ContentControl rj:ViewZone.Name="Main" />
-        <ContentControl rj:ViewZone.Name="Sidebar" />
-    </Grid>
-</Window>
-```
-
-## 导航 API
-
-### 基础导航
-
-```csharp
-// 通过依赖注入获取导航服务
-INavigationService navigationService = serviceProvider.GetRequiredService<INavigationService>();
-
-// 导航到视图并处理回调
-navigationService.NavigateTo(
-    viewZoneName: "Main",
-    viewKey: "Home",
-    parameters: new NavigationParameters { { "userId", 123 } },
-    navigationCallback: result => {
-        if (result.Status == NavigationStatus.Success) {
-            // 导航成功
-        } else if (result.Status == NavigationStatus.Canceled) {
-            // 用户取消导航
-        }
-    });
-
-// 设置初始视图（跳过确认和历史记录）
-navigationService.SetInitialView("Main", "Home", null);
-```
-
-### 导航上下文和参数
-
-```csharp
-// 创建导航参数
-var parameters = new NavigationParameters {
-    { "id", 1 },
-    { "name", "Test" }
-};
-
-// 或从查询字符串创建
-var paramsFromQuery = new NavigationParameters("id=1&name=Test");
-
-// 在 ViewModel 中获取参数
-public void OnNavigationEnter(NavigationContext context) {
-    int? userId = context.Parameters?.GetValue<int>("userId");
-    string? name = context.Parameters?.GetValue<string>("name");
-}
-```
-
-### 导航生命周期
-
-```csharp
-public class HomeViewModel : ObservableObject, INavigationLifecycle
-{
-    // 导航离开后保持视图实例存活（默认：false）
-    public bool KeepAlive => true;
-
-    // 检查是否应重用现有实例
-    public bool ShouldReuseInstance(NavigationContext context) => true;
-
-    // 进入视图时调用
-    public void OnNavigationEnter(NavigationContext context) {
-        // 初始化数据
-    }
-
-    // 离开视图时调用
-    public void OnNavigationExit(NavigationContext context) {
-        // 清理资源
-    }
-}
-```
-
-> **提示**：如果 ViewModel 实现了 `IDisposable`，当视图被导航缓存驱逐（如 `KeepAlive=false` 切走、LRU 缓存满、ViewZone 卸载）时，框架会自动调用 `Dispose()` 方法，方便释放信使订阅、定时器等托管资源：
-
-> ```csharp
-> public class MyViewModel : ObservableObject, INavigationLifecycle, IDisposable
-> {
->     public void Dispose()
->     {
->         WeakReferenceMessenger.Default.UnregisterAll(this);
->     }
-> }
-> ```
-
-> **注意**：回调模式支持异步确认场景（如对话框确认）。如果视图未实现 `IConfirmNavigationRequest`，则默认允许导航。
-
-### 导航历史
-
-实现 `IHistoryRecordable` 接口控制视图是否记录到导航历史：
-
-```csharp
-public class MyViewModel : ObservableObject, IHistoryRecordable
-{
-    /// <summary>
-    /// true 表示此次导航会被记录到历史，支持 GoBack/GoForward；
-    /// false 表示跳过历史记录。
-    /// </summary>
-    public bool RecordInHistory => true;
-}
-```
-
-导航完成后通过 `NavigationResult` 获取 `INavigationHistory` 实例进行前进/后退操作：
-
-```csharp
-navigationService.NavigateTo("Main", "Views.MyView", parameters, result =>
-{
-    if (result.Status == NavigationStatus.SuccessWithHistory)
-    {
-        var history = result.Context.History;
-        if (history != null)
-        {
-            // 后退/前进
-            history.GoBack();
-            history.GoForward();
-
-            // 检查是否可操作
-            bool canBack = history.CanGoBack;
-            bool canForward = history.CanGoForward;
-        }
-    }
-});
-```
-
-## 对话框 API
-
-### 显示对话框
-
-```csharp
-IDialogService dialogService = serviceProvider.GetRequiredService<IDialogService>();
-
-// 显示非模态对话框
-dialogService.Show(
-    viewKey: "Settings",
-    parameters: new DialogParameters { { "config", configData } },
-    dialogCallback: result => {
-        if (result.Result == ButtonResult.OK) {
-            // 处理确定
-        }
-    });
-
-// 显示模态对话框（阻塞UI）
-dialogService.ShowDialog(
-    viewKey: "Confirm",
-    parameters: new DialogParameters { { "message", "确定要删除吗？" } },
-    dialogCallback: result => {
-        if (result.Result == ButtonResult.Yes) {
-            // 用户确认
-        }
-    });
-```
-
-### 对话框生命周期
-
-> **重要**：对话框 ViewModel **必须实现 `IDialogLifecycle` 接口**，否则在显示对话框时会抛出 `DialogLifecycleException` 异常。
-
-```csharp
-public class ConfirmDialogViewModel : ObservableObject, IDialogLifecycle
-{
-    // 请求关闭对话框的事件
-    public event Action<DialogResult> RequestClose = delegate { };
-
-    // 检查对话框是否可以关闭
-    public bool CanCloseDialog() => true;
-
-    // 对话框打开时调用
-    public void OnDialogOpening(DialogParameters parameters) {
-        // 使用参数初始化
-        Message = parameters.GetValue<string>("message");
-    }
-
-    // 对话框关闭后调用
-    public void OnDialogClosed() {
-        // 清理资源
-    }
-
-    // 以编程方式关闭对话框
-    private void CloseWithResult(ButtonResult result) {
-        RequestClose.Invoke(new DialogResult(result));
-    }
-}
-```
-
-### 对话框窗口附加属性
-
-框架提供了 `Dialog` 附加属性，**设置在对话框内容视图（UserControl）上**，用于配置对话框窗口的行为：
-
-```xml
-<UserControl x:Class="MyApp.Dialogs.ConfirmDialogView"
-             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:rj="http://rji.mvvm.wpf/views"
-             rj:Dialog.WindowStartupLocation="CenterOwner">
-
-    <!-- 内联定义对话框窗口样式 -->
-    <rj:Dialog.WindowStyle>
-        <Style TargetType="Window">
-            <Setter Property="Background" Value="Bisque" />
-            <Setter Property="Width" Value="400" />
-            <Setter Property="Height" Value="250" />
-        </Style>
-    </rj:Dialog.WindowStyle>
-
-    <StackPanel Margin="20">
-        <TextBlock FontSize="20" Text="对话框内容" />
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-            <Button Content="确定" Command="{Binding OkCommand}" />
-            <Button Content="取消" Command="{Binding CancelCommand}" />
-        </StackPanel>
-    </StackPanel>
-</UserControl>
-```
-
-**附加属性说明：**
-
-| 属性                              | 类型                    | 说明                                 |
-| --------------------------------- | ----------------------- | ------------------------------------ |
-| `rj:Dialog.WindowStyle`           | `Style`                 | 设置对话框窗口的样式（支持内联定义） |
-| `rj:Dialog.WindowStartupLocation` | `WindowStartupLocation` | 设置窗口启动位置（默认 CenterOwner） |
-
-**工作原理：**
-
-`DialogService` 在显示对话框时，会从 UserControl 上读取这些附加属性值，然后**显式设置**到对话框窗口对象上。这意味着：
-
-- 使用**默认对话框窗口**时，附加属性同样生效
-- 使用**自定义对话框窗口**时，附加属性也会覆盖窗口的默认设置
-
-**第三方库兼容性：**
-
-附加属性使用标准的 WPF DependencyProperty 机制，理论上与所有基于 WPF 的 UI 库兼容，包括以下免费开源库：
-
-- MaterialDesignThemes
-- MahApps.Metro
-- HandyControl
-
-> **注意**：建议在实际使用前进行测试验证。
-
-### 自定义对话框窗口
-
-框架**默认已提供 `DialogWindow` 实现**，通常情况下无需自定义，可直接使用。仅当需要特殊样式或行为时才需要自定义对话框窗口。
-
-> **注意**：自定义对话框窗口**必须同时继承 `Window` 和实现 `IDialogWindow` 接口**，否则无法注册和使用。
-
-#### 步骤 1：创建自定义窗口
-
-```csharp
-// CustomDialogWindow.xaml.cs
-public partial class CustomDialogWindow : Window, IDialogWindow
-{
-    public CustomDialogWindow()
-    {
-        InitializeComponent();
-    }
-
-    // 必须实现 IDialogWindow 接口
-    public DialogResult? Result { get; set; }
-}
-```
-
-#### 步骤 2：注册自定义窗口
-
-```csharp
-// 在 ConfigureServices 中注册  （需要 using RJi.Mvvm.Wpf.IoC;）
-protected override void ConfigureServices(IServiceCollection services)
-{
-    // 注册默认自定义对话框窗口
-    services.AddDialogWindow<CustomDialogWindow>();
-
-    // 或使用键注册多个窗口类型
-    services.AddDialogWindow<CustomDialogWindow>("CustomKey");
-    services.AddDialogWindow<AnotherDialogWindow>("AnotherKey");
-}
-```
-
-#### 步骤 3：使用指定窗口显示对话框
-
-```csharp
-// 使用默认窗口
-dialogService.ShowDialog("Confirm", parameters, callback);
-
-// 使用指定键的窗口
-dialogService.ShowDialog(
-    viewKey: "Settings",
-    parameters: parameters,
-    dialogCallback: callback,
-    windowKey: "CustomKey"); // 指定使用哪个窗口
-```
-
-### 按钮结果
-
-```csharp
-// 常见按钮结果枚举
-public enum ButtonResult {
-    None,    // 默认，无结果
-    OK,      // 确定按钮
-    Cancel,  // 取消按钮
-    Yes,     // 是按钮
-    No       // 否按钮
-}
-```
-
-### 对话框结果
-
-```csharp
-public class DialogResult {
-    public ButtonResult Result { get; }
-    public DialogParameters? Parameters { get; }
-}
-```
-
-### 导航结果
-
-```csharp
-public class NavigationResult {
-    public NavigationStatus Status { get; set; }
-    public NavigationContext Context { get; }
-    public Exception? Exception { get; set; }
-    public string? ErrorMessage { get; set; }
-}
-
-public enum NavigationStatus {
-    Success,              // 导航成功（不入历史）
-    SuccessWithHistory,   // 导航成功（记录到历史）
-    ViewNotFound,
-    ViewZoneNotFound,
-    Canceled,
-    InvalidContentHost,
-    ViewInitializationFailed
-}
-```
-
-## 异常处理
-
-### 自定义异常
-
-```csharp
-try {
-    navigationService.NavigateTo("Main", "NonExistentView", null, null);
-}
-catch (ViewNotFoundException ex) {
-    // 视图未注册
-    Console.WriteLine($"视图 '{ex.ViewKey}' 未找到");
-}
-catch (ViewZoneNotFoundException ex) {
-    // 视图区域未找到
-    Console.WriteLine($"视图区域 '{ex.ViewZoneName}' 未找到");
-}
-catch (NavigationCanceledException) {
-    // 用户取消导航
-}
-catch (NavigationException ex) {
-    // 通用导航错误
-    Console.WriteLine($"导航失败: {ex.Message}");
-}
-
-// 对话框异常
-try {
-    dialogService.ShowDialog("MissingDialog", null, null);
-}
-catch (DialogViewNotFoundException ex) {
-    // 对话框视图未注册
-    Console.WriteLine($"对话框视图 '{ex.ViewKey}' 未注册");
-}
-catch (DialogWindowNotFoundException ex) {
-    // 自定义对话框窗口未注册
-    Console.WriteLine($"对话框窗口 '{ex.WindowKey}' 未注册");
-}
-catch (DialogWindowContentException ex) {
-    // 视图类型为 Window，不能作为对话框内容
-    Console.WriteLine($"对话框内容无效: {ex.ViewKey}");
-}
-catch (DialogViewTypeNotSupportedException ex) {
-    // 视图类型不是 FrameworkElement
-    Console.WriteLine($"视图类型不支持: {ex.ViewType}");
-}
-catch (DialogLifecycleException ex) {
-    // ViewModel 未实现 IDialogLifecycle 接口
-    Console.WriteLine($"ViewModel 缺少 IDialogLifecycle: {ex.DataContextType}");
-}
-catch (DialogException ex) {
-    // 通用对话框错误
-    Console.WriteLine($"对话框操作失败: {ex.Message}");
-}
-```
-
-## 注册扩展方法
-
-框架提供了三个核心扩展方法（命名空间 `RJi.Mvvm.Wpf.IoC`），用于注册导航视图、对话框视图和自定义对话框窗口：
-
-```csharp
-public static class IServiceCollectionExtension
-{
-    // 注册导航视图及其 ViewModel
-    public static IServiceCollection AddViewToNavigation<TView, TViewModel>(
-        this IServiceCollection services, string? key = null)
-        where TView : UserControl where TViewModel : class;
-
-    // 注册对话框视图及其 ViewModel
-    public static IServiceCollection AddViewToDialog<TView, TViewModel>(
-        this IServiceCollection services, string? key = null)
-        where TView : UserControl where TViewModel : class, IDialogLifecycle;
-
-    // 注册自定义对话框窗口
-    public static IServiceCollection AddDialogWindow<TDialogWindow>(
-        this IServiceCollection services, string? key = null)
-        where TDialogWindow : Window, IDialogWindow;
-}
-```
-
-### 注册说明
-
-> **注意**：
->
-> - 导航视图注册仅支持 `UserControl` 和 `ContentControl` 类型。其他控件类型（如 `Window`、`Page` 等）不支持作为导航视图使用。对话框视图同样只支持 `UserControl` 和 `ContentControl`。
-> - **泛型约束**：`AddViewToNavigation<TView, TViewModel>` 要求 `TView : UserControl` 且 `TViewModel : class`；`AddViewToDialog<TView, TViewModel>` 要求 `TView : UserControl` 且 `TViewModel : class, IDialogLifecycle`；`AddDialogWindow<TDialogWindow>` 要求 `TDialogWindow : Window, IDialogWindow`。
-> - **Key 冲突处理**：当使用相同的 key 注册不同的视图类型时，会抛出 `InvalidOperationException`；注册相同视图类型则忽略重复注册。
-> - **DataContext 优先级**：如果视图（View）已有 `DataContext`（如手动设置或通过 XAML 绑定），则不会使用注册时指定的 ViewModel，支持 View-First 模式。
-> - **默认生命周期**：通过扩展方法注册的视图默认均为**瞬态（Transient）**。如需 Singleton 或 Scoped 等其他生命周期，直接在容器中手动注册即可，**无需关注注册顺序**。
-
-## 源码生成器
-
-框架包含一个 Roslyn 源码生成器，消除手动注册的样板代码。
-
-> **前提**：目标 net48 需先按文档开头的说明配置 SDK 风格项目，否则以下框架源码生成器无效。
-
-### 使用方式
-
-在 `ConfigureServices` 中用单行调用替代手动注册：
+1. 在类上打特性（下方 16 个）
+2. `ConfigureServices` 中调用一次 `AddGeneratedRegistrations()`（需 `using RJi.Mvvm.Wpf.IoC;`）
 
 ```csharp
 protected override void ConfigureServices(IServiceCollection services)
 {
-    services.AddGeneratedRegistrations();  // 需要 using RJi.Mvvm.Wpf.IoC;
+    services.AddGeneratedRegistrations();   // 一行注册所有带特性的类
 }
 ```
 
-### 特性
+> `AddGeneratedRegistrations()` 内部展开为对应的 `AddViewToNavigation` / `AddViewToDialog` / `AddDialogWindow` / `services.AddXxx` 调用，与手动注册完全等价，可混用。
 
-#### 视图注册
+## 视图特性
 
-| 特性 | 参数 | 默认值 |
-|------|------|--------|
-| `[NavigationTarget]` | `viewType`（可选）：显式指定 View 类型<br>`Key`（可选）：自定义注册键 | `viewType` = 按约定查找<br>`Key` = `{命名空间末段}.{View类型名}` |
-| `[DialogTarget]` | `viewType`（可选）：显式指定 View 类型<br>`Key`（可选）：自定义注册键 | 同上 |
-| `[DialogWindow]` | `Key`（可选）：自定义注册键 | `Key` = `{命名空间末段}.{Window类型名}` |
+| 特性 | 构造参数 | 命名参数 | 默认 key |
+| ---- | -------- | -------- | -------- |
+| `[NavigationTarget]` | `viewType`（可选，显式指定 View） | `Key`（可选） | `{命名空间末段}.{View类型名}` |
+| `[DialogTarget]` | 同上 | 同上 | 同上 |
+| `[DialogWindow]` | 无 | `Key`（可选） | `{命名空间末段}.{Window类型名}` |
 
-**参数组合示例：**
 ```csharp
-[DialogTarget]                                   // viewType=约定, Key=默认
-[DialogTarget(typeof(MyDialogView))]             // viewType=显式, Key=默认
-[DialogTarget(Key = "custom")]                   // viewType=约定, Key=自定义
-[DialogTarget(typeof(MyDialogView), Key = "custom")] // 都显式指定
-```
+[NavigationTarget]                                       // View 按约定查找，Key 用默认
+public partial class HomeVM : ObservableObject { }
 
-**命名约定**：未指定视图类型时，生成器按约定搜索——去掉 ViewModel 名称的 `ViewModel` 后缀，在 `.Views` 命名空间中查找匹配类。例如 `ViewModels.MyView1ViewModel` → `Views.MyView1`。
+[NavigationTarget(Key = "home")]                         // 自定义 Key
+public partial class AboutVM : ObservableObject { }
 
-**源代码 — 你的类声明：**
-```csharp
-[NavigationTarget]
-public partial class MyView1ViewModel { }
+[NavigationTarget(typeof(SpecialView))]                  // 显式指定 View 类型
+public partial class SpecialVM : ObservableObject { }
 
-[NavigationTarget(Key = "home")]
-public partial class MyView2ViewModel { }
+[NavigationTarget(typeof(OtherView), Key = "other")]     // 两者都指定
+public partial class OtherVM : ObservableObject { }
 
-[NavigationTarget(typeof(MyView3))]
-public partial class MyView3ViewModel { }
+[DialogTarget]                                           // 对话框视图（VM 需实现 IDialogLifecycle）
+public partial class ConfirmVM : IDialogLifecycle { }
 
-[DialogTarget]
-public partial class MyDlg1ViewModel : IDialogLifecycle { }
-
-[DialogTarget(Key = "edit")]
-public partial class MyDlg2ViewModel : IDialogLifecycle { }
-
-[DialogWindow]
+[DialogWindow]                                           // 自定义对话框窗口
 public partial class MyDialogWindow { }
 
-[DialogWindow(Key = "popup")]
-public partial class MyPopupWindow { }
+[DialogWindow(Key = "popup")]                            // 带 Key，可注册多个窗口
+public partial class PopupWindow { }
 ```
 
-**生成的等价代码（在 `AddGeneratedRegistrations` 内部）：**
+**生成的等价代码**（均在 `AddGeneratedRegistrations()` 内）：
+
 ```csharp
-services.AddViewToNavigation<Views.MyView1, ViewModels.MyView1ViewModel>();
-services.AddViewToNavigation<Views.MyView2, ViewModels.MyView2ViewModel>("home");
-services.AddViewToNavigation<Views.MyView3, ViewModels.MyView3ViewModel>();
-services.AddViewToDialog<Views.MyDlg1, ViewModels.MyDlg1ViewModel>();
-services.AddViewToDialog<Views.MyDlg2, ViewModels.MyDlg2ViewModel>("edit");
+services.AddViewToNavigation<Views.Home, ViewModels.HomeVM>();
+services.AddViewToNavigation<Views.About, ViewModels.AboutVM>("home");
+services.AddViewToNavigation<Views.SpecialView, ViewModels.SpecialVM>();
+services.AddViewToNavigation<Views.OtherView, ViewModels.OtherVM>("other");
+services.AddViewToDialog<Views.Confirm, ViewModels.ConfirmVM>();
 services.AddDialogWindow<Views.MyDialogWindow>();
-services.AddDialogWindow<Views.MyPopupWindow>("popup");
+services.AddDialogWindow<Views.PopupWindow>("popup");
 ```
 
-#### DI 注册
+> **命名约定**：未指定 View 类型时，要求 ViewModel 类名以 `ViewModel` 结尾（如 `HomeViewModel` → `Home`），在 `.Views` 命名空间查找 `{基名}` 或 `{基名}View`（如 `Views.Home`、`Views.HomeView`）。找不到时产生编译错误 `RJI001` 并跳过该注册——请检查命名或显式传 `viewType`。
 
-| 特性 | 参数 | 默认值 |
-|------|------|--------|
-| `[AddSingleton]` | `serviceType`（可选）：接口类型 | `serviceType` = 类自身 |
-| `[AddSingleton(typeof(IService))]` | `serviceType` + `implementationType`（可选） | `implementationType` = 类自身 |
-| `[AddScoped]` / `[AddTransient]` | 同模式 | — |
-| `[TryAddSingleton]` | 同 `[AddSingleton]`，已注册时跳过 | — |
-| `[AddKeyedSingleton("key")]` | `serviceType`（可选）+ `key` | `serviceType` = 类自身 |
-| `[AddKeyedTransient("key")]` | 同模式 | — |
+## DI 特性（12 个）
+
+三种生命周期 × 四种注册方式，构造签名统一，仅方法名不同。
+
+| 特性 | 构造重载 | 生成的调用 |
+| ---- | -------- | ---------- |
+| `[AddSingleton]` | `()` / `(serviceType)` / `(serviceType, implType)` | `AddSingleton<T>()` 或 `AddSingleton<TService,TImpl>()` |
+| `[AddScoped]` | 同上 | `AddScoped<...>` |
+| `[AddTransient]` | 同上 | `AddTransient<...>` |
+| `[TryAddSingleton]` | 同上 | `TryAddSingleton<...>`（已注册则跳过） |
+| `[TryAddScoped]` / `[TryAddTransient]` | 同上 | 同上模式 |
+| `[AddKeyedSingleton]` | `(key)` / `(serviceType, key)` / `(serviceType, implType, key)` | `AddKeyedSingleton<...>(key)` |
+| `[AddKeyedScoped]` / `[AddKeyedTransient]` | 同上 | 同上模式 |
+| `[TryAddKeyedSingleton]` | 同上 | `TryAddKeyedSingleton<...>(key)` |
+| `[TryAddKeyedScoped]` / `[TryAddKeyedTransient]` | 同上 | 同上模式 |
 
 ```csharp
-[AddSingleton(typeof(IMyService))]
+[AddSingleton(typeof(IMyService))]                        // 服务类型=接口，实现=标注类
 internal class MyService : IMyService { }
 
-[AddKeyedSingleton(typeof(IMyService), "backup")]
-internal class MyBackupService : IMyService { }
+[AddScoped(typeof(IMyService), typeof(OtherService))]     // 显式指定实现类型
+internal class Marker { }
 
-[AddSingleton]
-internal partial class MainWindowViewModel : ObservableObject { }
+[TryAddTransient]                                         // 注册类自身，已注册则跳过
+internal class Helper { }
+
+[AddKeyedSingleton("backup")]                             // 键控：仅指定 key
+internal class BackupService { }
+
+[AddKeyedSingleton(typeof(IMyService), "primary")]        // 键控：接口 + key
+internal class PrimaryService : IMyService { }
+
+[AddKeyedTransient(typeof(IMyService), typeof(OtherService), "second")]  // 键控：接口 + 实现 + key
+internal class SecondMarker { }
 ```
 
-**生成的等价代码（在 `AddGeneratedRegistrations` 内部）：**
+**生成的等价代码：**
+
 ```csharp
 services.AddSingleton<IMyService, MyService>();
-services.AddKeyedSingleton<IMyService, MyBackupService>("backup");
-services.AddSingleton<MainWindowViewModel>();
+services.AddScoped<IMyService, OtherService>();
+services.TryAddTransient<Helper>();
+services.AddKeyedSingleton<BackupService>("backup");
+services.AddKeyedSingleton<IMyService, PrimaryService>("primary");
+services.AddKeyedTransient<IMyService, OtherService>("second");
 ```
 
-所有 12 种 DI 特性均可用：`Add`/`TryAdd` 对应 `Singleton`/`Scoped`/`Transient`，以及 `AddKeyed`/`TryAddKeyed` 变体。
+> `TryAdd*` 系列仅在当前服务类型尚未注册时生效；`*Keyed*` 系列用 key 区分同一服务类型的多个实现。新版 .NET 8 支持键控服务；net48 需确认 MSDI 版本支持。
 
-### ViewModel 定位器
+## ViewModelLocator
 
-用 `[ViewModelLocator]` 标记 `partial class`，为所有已注册的 ViewModel 生成强类型访问属性。生成器从 MVVM 注册和 DI 注册（仅类名以 `ViewModel` 结尾）中收集 ViewModel 类型，去重后每个类型生成一个属性：
+用 `[ViewModelLocator]` 标记 `partial class`，生成器为所有已注册的 ViewModel 生成强类型属性。
+
+- **收集范围**：视图特性注册的 ViewModel + DI 特性中**类名以 `ViewModel` 结尾**的实现类型，去重
+- **带 Key 的注册**：属性名追加 `_` + key（非法字符替换为 `_`）
 
 ```csharp
 [ViewModelLocator]
 internal partial class VmLocator { }
 ```
 
-基于上述示例中的注册，生成器产出：
+**生成代码：**
 
 ```csharp
 internal partial class VmLocator
 {
     private VmLocator() { }
-
     public static VmLocator Instance { get; } = new VmLocator();
 
-    // 来自 [NavigationTarget]、[DialogTarget] 以及 DI 特性（仅 ViewModel 后缀类）
-    public MyView1ViewModel MyView1ViewModel => Ioc.Default.GetRequiredService<MyView1ViewModel>();
-    public MyView2ViewModel MyView2ViewModel => Ioc.Default.GetRequiredService<MyView2ViewModel>();
-    public MyView3ViewModel MyView3ViewModel => Ioc.Default.GetRequiredService<MyView3ViewModel>();
-    public MyDlg1ViewModel MyDlg1ViewModel => Ioc.Default.GetRequiredService<MyDlg1ViewModel>();
-    public MyDlg2ViewModel MyDlg2ViewModel => Ioc.Default.GetRequiredService<MyDlg2ViewModel>();
-    // 注：类名不以 ViewModel 结尾的 DI 注册（如 MyBackupService）不会生成本地属性。
-    // 带 Key 的 ViewModel 注册会附加后缀属性，例如 MyView2ViewModel_home。
+    public HomeViewModel HomeViewModel =>
+        Ioc.Default.GetRequiredService<HomeViewModel>();
+    public ConfirmViewModel ConfirmViewModel =>
+        Ioc.Default.GetRequiredService<ConfirmViewModel>();
+    public SettingsViewModel SettingsViewModel_home =>    // 带 Key 的注册追加后缀
+        Ioc.Default.GetRequiredService<SettingsViewModel>();
 }
 ```
 
-**用法 — 代码解析：**
-```csharp
-var vm = VmLocator.Instance.MyView1ViewModel;
-```
+**用法：**
 
-**用法 — XAML 绑定（code-behind 设 DataContext）：**
 ```csharp
-public partial class MyView1 : UserControl
+// 代码
+var vm = VmLocator.Instance.HomeViewModel;
+
+// XAML（纯声明式）
+<UserControl.DataContext>
+    <Binding Source="{x:Static local:VmLocator.Instance}" Path="HomeViewModel"/>
+</UserControl.DataContext>
+
+// 或 code-behind
+public partial class HomeView : UserControl
 {
-    public MyView1()
+    public HomeView()
     {
         InitializeComponent();
-        DataContext = VmLocator.Instance.MyView1ViewModel;
+        DataContext = VmLocator.Instance.HomeViewModel;
     }
 }
 ```
 
-**用法 — 纯 XAML 绑定（通过 `x:Static`）：**
-```xaml
-<UserControl x:Class="YourApp.Views.MyView1"
-             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:YourApp">
-    <UserControl.DataContext>
-        <Binding Source="{x:Static local:VmLocator.Instance}" Path="MyView1ViewModel"/>
-    </UserControl.DataContext>
-    <Grid>
-        <TextBlock Text="{Binding Title}"/>
-    </Grid>
-</UserControl>
+---
+
+# 四、重要说明
+
+### 视图缓存与资源释放
+
+- `KeepAlive = true` + `ShouldReuseInstance` 返回 `true` 时复用实例，避免重复初始化。
+- 缓存采用 LRU，容量满时驱逐最久未用实例。
+- 实现 `IDisposable` 的 ViewModel 在驱逐时自动 `Dispose()`。
+
+```csharp
+public class MyViewModel : ObservableObject, INavigationLifecycle, IDisposable
+{
+    public void Dispose() => WeakReferenceMessenger.Default.UnregisterAll(this);  // 防止订阅泄漏
+}
 ```
 
-## API 参考
+### 信使与默认 token
 
-### 导航
+框架信使内部使用统一 `MessengerToken`，`Register<T>` / `Send<T>` 扩展方法共用它。**不要混用** `WeakReferenceMessenger.Default` 与注入的 `IDispatcherMessenger`，否则消息收不到。
 
-| API                                   | 说明                   |
-| ------------------------------------- | ---------------------- |
-| `INavigationService.NavigateTo()`     | 导航到视图             |
-| `INavigationService.SetInitialView()` | 设置初始视图（无确认） |
-| `INavigationHistory`                  | 前进/后退导航历史      |
-| `INavigationLifecycle`                | 导航生命周期接口       |
-| `IConfirmNavigationRequest`           | 导航确认接口           |
-| `IHistoryRecordable`                  | 历史记录接口           |
-| `NavigationContext`                   | 导航上下文数据         |
-| `NavigationParameters`                | 导航参数集合           |
-| `NavigationResult`                    | 导航结果（含状态）     |
-| `NavigationStatus`                    | 导航状态枚举           |
+---
 
-### 对话框
+# 五、异常处理
 
-| API                           | 说明               |
-| ----------------------------- | ------------------ |
-| `IDialogService.Show()`       | 显示非模态对话框   |
-| `IDialogService.ShowDialog()` | 显示模态对话框     |
-| `IDialogLifecycle`            | 对话框生命周期接口 |
-| `DialogResult`                | 对话框结果对象     |
-| `DialogParameters`            | 对话框参数集合     |
-| `ButtonResult`                | 按钮结果枚举       |
+| 异常 | 说明 |
+| ---- | ---- |
+| `NavigationException` | 导航异常基类（`Status` / `NavigationContext`） |
+| `ViewNotFoundException` | 视图未注册 |
+| `ViewZoneNotFoundException` | 视图区域未找到 |
+| `ViewModelNotFoundException` | 视图键对应的 ViewModel 未注册 |
+| `ViewInitializationException` | 视图初始化失败 |
+| `ViewZoneAlreadyRegisteredException` | 区域重复注册 |
+| `NavigationCanceledException` | 用户取消导航 |
+| `DialogException` | 对话框异常基类 |
+| `DialogViewNotFoundException` | 对话框视图未注册 |
+| `DialogWindowNotFoundException` | 自定义窗口未注册 |
+| `DialogWindowContentException` | 视图类型为 `Window`，不能作为对话框内容 |
+| `DialogViewTypeNotSupportedException` | 视图类型不是 `FrameworkElement` |
+| `DialogLifecycleException` | ViewModel 缺少 `IDialogLifecycle` |
 
-### 线程调度
+```csharp
+try
+{
+    nav.NavigateTo("Main", "NonExistentView", null, null);
+}
+catch (ViewNotFoundException ex)       { Console.WriteLine($"视图未注册: {ex.ViewKey}"); }
+catch (ViewZoneNotFoundException ex)   { Console.WriteLine($"区域未找到: {ex.ViewZoneName}"); }
+catch (NavigationCanceledException)    { /* 用户取消 */ }
+catch (NavigationException ex)         { Console.WriteLine($"导航失败: {ex.Message}"); }
 
-| API                          | 说明                            |
-| ---------------------------- | ------------------------------- |
-| `IUIDispatcher`              | UI 线程调度器接口               |
-| `IUIDispatcher.Invoke()`     | 同步调度操作到 UI 线程          |
-| `IUIDispatcher.InvokeAsync()`| 异步调度操作到 UI 线程          |
-| `IUIDispatcher.CheckAccess()`| 检查当前线程是否为 UI 线程      |
-| `IDispatcherMessenger`       | 带 DispatchMode 支持的 IMessenger 接口                  |
-| `DispatchMode`               | 消息分发模式枚举（`UIThread` / `PublisherThread`）       |
-| `IDispatcherMessengerExtensions.Register()` | 指定 DispatchMode 的注册扩展方法 |
-| `IDispatcherMessengerExtensions.Send()`     | 统一默认 token 的发送扩展方法     |
+try
+{
+    dialog.ShowDialog("MissingDialog", null, null);
+}
+catch (DialogViewNotFoundException ex) { Console.WriteLine($"对话框未注册: {ex.ViewKey}"); }
+catch (DialogLifecycleException ex)    { Console.WriteLine($"缺少 IDialogLifecycle: {ex.DataContextType}"); }
+catch (DialogException ex)             { Console.WriteLine($"对话框失败: {ex.Message}"); }
+```
 
-### 源码生成器
-
-| API                              | 说明                           |
-| -------------------------------- | ------------------------------ |
-| `AddGeneratedRegistrations()`    | 所有生成注册的统一入口（命名空间 `RJi.Mvvm.Wpf.IoC`） |
-| `[NavigationTarget]`             | 注册导航 ViewModel             |
-| `[DialogTarget]`                 | 注册对话框 ViewModel           |
-| `[DialogWindow]`                 | 注册自定义对话框窗口           |
-| `[ViewModelLocator]`             | 生成强类型 ViewModel 定位器    |
-| `[AddSingleton]` / `[AddScoped]` / `[AddTransient]` | DI 生命周期特性   |
-| `[AddKeyedSingleton]` / `[AddKeyedTransient]` | 键控 DI 生命周期特性 |
-
-### 异常类型
-
-| 异常                              | 说明                           |
-| --------------------------------- | ------------------------------ |
-| `NavigationException`             | 导航异常基类                   |
-| `ViewNotFoundException`           | 视图未注册                     |
-| `ViewZoneNotFoundException`       | 视图区域未找到                 |
-| `ViewZoneAlreadyRegisteredException` | 视图区域重复注册           |
-| `ViewModelNotFoundException`      | ViewModel 未注册               |
-| `ViewInitializationException`     | 视图初始化失败                 |
-| `NavigationCanceledException`     | 导航被取消                     |
-| `DialogException`                 | 对话框异常基类                 |
-| `DialogViewNotFoundException`     | 对话框视图未注册               |
-| `DialogWindowNotFoundException`   | 自定义对话框窗口未注册         |
-| `DialogWindowContentException`    | 视图类型为 Window，不能作为内容|
-| `DialogViewTypeNotSupportedException` | 视图类型不是 FrameworkElement|
-| `DialogLifecycleException`        | 缺少 IDialogLifecycle 接口     |
+> ⚠️ 子类异常要放在基类 `NavigationException` / `DialogException` **之前**捕获，否则会被基类吞掉。
 
 ## 许可证
 
