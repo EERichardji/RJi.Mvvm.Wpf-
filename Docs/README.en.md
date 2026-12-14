@@ -1,189 +1,477 @@
 # RJi.Mvvm.Wpf
 
-A lightweight WPF MVVM framework for `.NET 8.0` and `.NET Framework 4.8`, built on `CommunityToolkit.Mvvm` and `Microsoft.Extensions.DependencyInjection`.
+[简体中文](README.zh.md)
 
-> **⚠️ .NET Framework 4.8 Requires SDK-Style Project**
->
-> **All source generators** described in this document — including CT.Mvvm's `[ObservableProperty]`, `[RelayCommand]` and the framework's own `[NavigationTarget]`, `[DialogTarget]`, DI attributes — require **C# 8.0+ / LangVersion latest** and NuGet's automatic analyzer loading. The legacy `packages.config` + old csproj format does not support either. You must manually convert to SDK-style.
->
-> **Steps:**
->
-> 1. Locate the `.csproj` file, right-click → **Open with** → **edit the .csproj**, **delete all content**
-> 2. **Paste the following** to replace the original content:
->
-> ```xml
-> <Project Sdk="Microsoft.NET.Sdk">
->   <PropertyGroup>
->     <OutputType>WinExe</OutputType>
->     <TargetFramework>net48</TargetFramework>
->     <LangVersion>latest</LangVersion>
->     <Nullable>enable</Nullable>
->     <UseWPF>true</UseWPF>
->     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
->   </PropertyGroup>
->   <ItemGroup>
->     <PackageReference Include="RJi.Mvvm.Wpf" Version="..." />
->   </ItemGroup>
-> </Project>
-> ```
->
-> 3. **Delete `packages.config`** if present
-> 4. Rebuild the solution
->
-> > .NET 8.0 projects are unaffected — SDK-style is the default format.
+> A lightweight WPF MVVM framework built on `CommunityToolkit.Mvvm` + `Microsoft.Extensions.DependencyInjection`, targeting .NET 8.0 / .NET Framework 4.8 for small-to-medium projects (especially industrial HMI apps).
 
-## Core Features
+It uses `ContentControl` zone switching — one view per zone at a time — with View–ViewModel registered explicitly at startup (**zero runtime reflection**).
 
-- **Zero Reflection**: All View-ViewModel bindings are registered explicitly via generic keyed methods at startup.
-- **Navigation System**: View zones, lifecycle management, history recording, and view caching.
-- **Dialog Windows**: Built-in `DialogWindow` with lifecycle hooks and custom window support.
-- **MVVM Integration**: Built on `CommunityToolkit.Mvvm` with built-in Messenger support.
-- **Source Generators**: CT.Mvvm source generators (`[ObservableProperty]`, `[RelayCommand]`, etc.) plus framework-level generators (`[NavigationTarget]`, `[DialogTarget]`, DI attributes).
+## Installation
+
+```bash
+dotnet add package RJi.Mvvm.Wpf
+```
+
+- **Targets**: .NET 8.0 (recommended) / .NET Framework 4.8
+- **Dependencies**: `CommunityToolkit.Mvvm`, `Microsoft.Extensions.DependencyInjection` (transitive)
+
+> ⚠️ **net48 requires an SDK-style project**: all source generators here (CT.Mvvm and framework attributes) need C# 8.0+ and NuGet analyzer auto-loading, which the legacy `packages.config` + old csproj cannot provide. Clear the `.csproj` with the skeleton below, delete `packages.config`, then rebuild. net8.0 needs no action.
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="RJi.Mvvm.Wpf" Version="..." />
+  </ItemGroup>
+</Project>
+```
+
+---
 
 ## Quick Start
 
-### Reference Namespaces
+### App.xaml
 
-**Use RJiApplication as root element in App.xaml:**
+Use `RJiApplication` as the root and **remove `StartupUri`** (otherwise a second window opens). One namespace declaration is enough:
 
 ```xml
 <rj:RJiApplication x:Class="MyApp.App"
                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                   xmlns:rj="http://rji.mvvm.wpf/views"
-                   xmlns:local="clr-namespace:MyApp">
-
+                   xmlns:rj="http://rji.mvvm.wpf/views">
     <rj:RJiApplication.Resources>
         <!-- Application resources -->
     </rj:RJiApplication.Resources>
 </rj:RJiApplication>
 ```
 
-> **Important**: You **must remove the `StartupUri` property** from App.xaml. Otherwise, two windows will be created at startup (one from `StartupUri` and one from `CreateShell()`). The framework creates the main window via the `CreateShell()` method.
-
-**Namespace Notes:**
-
-The framework has mapped all related CLR namespaces to a single XML namespace via `AssemblyInfo.cs`, so you only need to reference it once in XAML:
-
-```xml
-xmlns:rj="http://rji.mvvm.wpf/views"
-```
-
-**Required using statements in C# code:**
+### App.xaml.cs
 
 ```csharp
-using RJi.Mvvm.Wpf;              // Core application class RJiApplication
-using RJi.Mvvm.Wpf.IoC;          // Service registration extension methods
-using RJi.Mvvm.Wpf.Navigation;   // Navigation interfaces and classes
-using RJi.Mvvm.Wpf.Dialogs;      // Dialog interfaces and classes
-```
-
-## Create Application
-
-```csharp
-using RJi.Mvvm.Wpf;
-using RJi.Mvvm.Wpf.IoC;
+using RJi.Mvvm.Wpf;              // RJiApplication
+using RJi.Mvvm.Wpf.IoC;          // registration extensions
 using Microsoft.Extensions.DependencyInjection;
 
 public class App : RJiApplication
 {
     protected override void ConfigureServices(IServiceCollection services)
     {
-        // Register navigation views with their ViewModels
-        services.AddViewToNavigation<HomeView, HomeViewModel>();
-        services.AddViewToNavigation<SettingsView, SettingsViewModel>();
-
-        // Register dialog views
-        services.AddViewToDialog<ConfirmDialogView, ConfirmDialogViewModel>();
-        services.AddViewToDialog<AboutDialogView, AboutDialogViewModel>();
-
-        // Register custom dialog window (optional)
-        services.AddDialogWindow<CustomDialogWindow>();
+        services.AddViewToNavigation<HomeView, HomeViewModel>();        // register a view
+        services.AddGeneratedRegistrations();                           // apply generators (see Source Generators)
     }
 
-    /// <summary>
-    /// Creates the main application window (shell)
-    /// </summary>
-    /// <returns>A Window instance to use as the application's main window</returns>
-    protected override Window CreateShell() => new MainWindow();
+    protected override Window CreateShell() => new MainWindow();        // shell window
 }
 ```
 
-### Default Container Services
+### MainWindow.xaml — define a zone
 
-The framework is built on [`Microsoft.Extensions.DependencyInjection`](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection/usage) for its dependency injection container. The following services are automatically registered during `RJiApplication` initialization:
+```xml
+<!-- Only ContentControl can host a view zone -->
+<ContentControl rj:ViewZone.Name="Main" />
+```
 
-| Service Interface      | Description                                         |
-| ---------------------- | --------------------------------------------------- |
-| `INavigationService`   | Navigation service (Singleton)                      |
-| `IDialogService`       | Dialog service (Singleton)                          |
-| `IDispatcherMessenger` | CommunityToolkit.Mvvm Messenger with UI thread dispatch + DispatchMode (Singleton) |
-| `IUIDispatcher`        | UI thread dispatcher wrapper (Singleton)            |
-| `IServiceProvider`     | Dependency injection container                      |
-
-> **Note**: `IDispatcherMessenger` is pre-registered (inherits `IMessenger`) and can be used via constructor injection. See [Messenger with UI Thread Dispatch](#messenger-with-ui-thread-dispatch) for details on automatic UI thread dispatching.
-
-### CommunityToolkit.Mvvm Usage
-
-The framework is built on [`CommunityToolkit.Mvvm`](https://learn.microsoft.com/en-us/dotnet/communitytoolkit/mvvm/). Key patterns:
-
-> **Prerequisite**: For net48 targets, configure the SDK-style project as shown at the top of this document; otherwise the CT.Mvvm source generators below won't work.
+### Navigate
 
 ```csharp
-public partial class HomeViewModel : ObservableObject
+var nav = ServiceProvider.GetRequiredService<INavigationService>();
+nav.NavigateTo("Main", "Views.Home");   // zone name + view key
+```
+
+---
+
+# 1. Registration
+
+Two approaches, both mixable. **Manual** suits a few views or custom lifetimes; **generator** removes boilerplate when you have many views.
+
+## Manual registration
+
+Namespace `RJi.Mvvm.Wpf.IoC`, called inside `ConfigureServices`:
+
+| Method | Constraints | Description |
+| ------ | ----------- | ----------- |
+| `AddViewToNavigation<TView,TViewModel>(key?)` | `TView : UserControl`, `TViewModel : class` | Register navigation view + ViewModel |
+| `AddViewToDialog<TView,TViewModel>(key?)` | `TView : UserControl`, `TViewModel : class, IDialogLifecycle` | Register dialog view + ViewModel |
+| `AddDialogWindow<TWindow>(key?)` | `TWindow : Window, IDialogWindow` | Register custom dialog window |
+
+```csharp
+services.AddViewToNavigation<HomeView, HomeViewModel>();              // default key: Views.HomeView
+services.AddViewToNavigation<SettingsView, SettingsVM>("settings");   // custom key
+services.AddViewToDialog<ConfirmView, ConfirmVM>();                   // VM must implement IDialogLifecycle
+services.AddDialogWindow<MyDialogWindow>();                           // custom window
+services.AddDialogWindow<PopupWindow>("popup");                       // keyed, multiple windows allowed
+```
+
+> **Default key rule**: `{view namespace last segment}.{view type name}`, e.g. `Views.HomeView`. Navigation/dialog views support only `UserControl` and `ContentControl`, not `Window` / `Page`.
+
+## Generator registration
+
+Annotate classes, then call `AddGeneratedRegistrations()` once in `ConfigureServices`. See [Source Generators](#3-source-generators).
+
+```csharp
+[NavigationTarget]
+public partial class HomeViewModel : ObservableObject { }
+
+protected override void ConfigureServices(IServiceCollection services)
 {
-    // ObservableProperty → auto-generates INotifyPropertyChanged
-    [ObservableProperty]
-    private string _title = "Home";
-
-    partial void OnTitleChanged(string value) => /* react to change */;
-
-    // [RelayCommand] → auto-generates ICommand property (MethodName + Command)
-    [RelayCommand]
-    private void Navigate() { }                         // no parameter
-
-    [RelayCommand]
-    private void Open(string path) { }                  // with parameter
-
-    [RelayCommand(CanExecute = nameof(CanSave))]
-    private void Save() { }                             // with CanExecute
-
-    private bool CanSave => true;
-}
-
-// Without source generator — no `partial` keyword, no partial methods:
-public class ManualViewModel : ObservableObject
-{
-    private string _title = "";
-    public string Title
-    {
-        get => _title;
-        set => SetProperty(ref _title, value);
-    }
-
-    public ICommand NavigateCommand { get; }
-    public ICommand OpenCommand { get; }
-    public ICommand SaveCommand { get; }
-
-    public ManualViewModel()
-    {
-        NavigateCommand = new RelayCommand(OnNavigate);
-        OpenCommand = new RelayCommand<string>(OnOpen);
-        SaveCommand = new RelayCommand(OnSave, CanSave);
-    }
-
-    private void OnNavigate() { }
-    private void OnOpen(string path) { }
-    private void OnSave() { }
-    private bool CanSave() => true;
+    services.AddGeneratedRegistrations();   // registers all annotated classes (requires using RJi.Mvvm.Wpf.IoC;)
 }
 ```
 
-**Messenger** (with automatic UI thread dispatch):
+> **General rules**:
+>
+> - **Key conflicts**: different view types under the same key throw `InvalidOperationException`; duplicate registration of the same view type is ignored.
+> - **DataContext priority**: if the View already has a `DataContext` (XAML or code), the registered ViewModel is not used — supports View-First.
+> - **Lifetime**: views registered via extensions are transient; for Singleton / Scoped, register manually in the container — **order does not matter**.
 
-> **⚠️ Always use the injected `IDispatcherMessenger`** (not `WeakReferenceMessenger.Default`), otherwise handlers will NOT be dispatched to the UI thread. `IDispatcherMessenger` also provides a matching `Send<TMessage>()` extension method to ensure consistent token behavior and correct message delivery.
+---
 
-The `IDispatcherMessenger` wraps `WeakReferenceMessenger.Default`, and automatically dispatches the handler to the UI thread when sending from a background thread — no manual `Dispatcher.Invoke` needed.
+# 2. API Overview
+
+## RJiApplication
+
+| Member | Type | Description |
+| ------ | ---- | ----------- |
+| `ServiceProvider` | property `IServiceProvider` | Global container (i.e. `Ioc.Default`) |
+| `ConfigureServices` | abstract | Register application services, must implement |
+| `CreateShell` | abstract | Create the shell window, must implement |
+| `ConfigureDefaultServices` | virtual | Register default services (messenger / dialog / navigation) |
+| `Initialize` / `InitializeShell` | virtual | Initialize container and shell |
+| `OnInitialized` / `OnStartup` / `OnExit` | virtual | Lifecycle hooks |
+
+```csharp
+public class App : RJiApplication
+{
+    protected override void ConfigureServices(IServiceCollection services)
+    {
+        // Default services registered by ConfigureDefaultServices, inject directly:
+        // INavigationService / IDialogService / IDispatcherMessenger / IUIDispatcher
+        services.AddSingleton<IMyService, MyService>();
+    }
+
+    protected override Window CreateShell() => new MainWindow();
+
+    protected override void InitializeShell(Window shell)
+    {
+        base.InitializeShell(shell);
+        ((MainWindow)shell).ViewModel = ServiceProvider.GetRequiredService<MainViewModel>();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        // cleanup
+        base.OnExit(e);
+    }
+}
+```
+
+---
+
+## ViewZone (XAML attached property)
+
+| Attached property | Type | Description |
+| ----------------- | ---- | ----------- |
+| `rj:ViewZone.Name` | `string` | Mark a `ContentControl` as a named view zone |
+
+```xml
+<!-- Only ContentControl is supported; other controls throw ViewInitializationException -->
+<ContentControl rj:ViewZone.Name="Main" />
+```
+
+> Zones register on `Loaded` and unregister on `Unloaded`; registering the same name twice throws `ViewZoneAlreadyRegisteredException`.
+
+---
+
+## INavigationService
+
+| Method | Description |
+| ------ | ----------- |
+| `NavigateTo(zone, key, parameters, callback)` | Core signature |
+| `SetInitialView(zone, key, parameters)` | Set initial view: skips confirmation, no history, no OnNavigationExit |
+| `NavigateTo(zone, key)` | Convenience: no parameters, no callback |
+| `NavigateTo(zone, key, parameters)` | Convenience: parameters, no callback |
+| `NavigateTo(zone, key, callback)` | Convenience: no parameters, callback |
+| `SetInitialView(zone, key)` | Convenience: no parameters |
+
+```csharp
+INavigationService nav = ServiceProvider.GetRequiredService<INavigationService>();
+
+nav.NavigateTo("Main", "Views.Home");                              // simplest: zone + view key
+
+// Full signature: parameters + callback
+nav.NavigateTo(
+    "Main",                                          // target zone
+    "Views.Detail",                                  // target view key
+    new NavigationParameters { { "userId", 123 } },  // parameters
+    result =>                                        // completion callback
+    {
+        if (result.Status == NavigationStatus.SuccessWithHistory)
+            result.Context.History?.GoBack();        // get history from result
+    });
+
+nav.SetInitialView("Main", "Views.Home");            // initial view at startup
+```
+
+> The 4 `NavigateTo` / 2 `SetInitialView` overloads only omit parameters or callbacks — behavior matches the full signature (**null when omitted, callback not invoked**). Errors: see [Exception Handling](#5-exception-handling).
+
+---
+
+## NavigationParameters
+
+Extends `Dictionary<string, object>` with generic access and query-string construction.
+
+| Member | Description |
+| ------ | ----------- |
+| `NavigationParameters()` | Empty collection |
+| `NavigationParameters("id=1&name=Test")` | Build from query string |
+| `GetValue<T>(key)` | Get value; `default` if missing or wrong type |
+| `TryGetValue<T>(key, out value)` | Safe get, returns success flag |
+
+```csharp
+var p = new NavigationParameters { { "id", 1 }, { "name", "Test" } };  // dictionary initializer
+var p2 = new NavigationParameters("id=1&name=Test");                   // query string (string values)
+
+int? id = p.GetValue<int>("id");                                      // typed get
+if (p.TryGetValue<string>("name", out var name))
+    Console.WriteLine(name);
+```
+
+> ⚠️ Query-string values are all strings, so `GetValue<int>` returns `default`; use the dictionary initializer for typed values.
+
+**NavigationContext / NavigationResult / NavigationStatus:**
+
+| Type | Members |
+| ---- | ------- |
+| `NavigationContext` | `ViewZoneName`, `ViewKey`, `Parameters`, `History` |
+| `NavigationResult` | `Status`, `Context`, `Exception`, `ErrorMessage` |
+| `NavigationStatus` | `Success`, `SuccessWithHistory`, `ViewNotFound`, `ViewZoneNotFound`, `Canceled`, `InvalidContentHost`, `ViewInitializationFailed` |
+
+```csharp
+// NavigationContext is created by the framework and passed to lifecycle methods / callbacks
+public void OnNavigationEnter(NavigationContext ctx)
+{
+    string zone = ctx.ViewZoneName;                       // target zone
+    int id = ctx.Parameters?.GetValue<int>("id") ?? 0;    // parameters
+    ctx.History?.Clear();                                 // history service
+}
+
+// NavigationResult is received by the callback
+nav.NavigateTo("Main", "Views.A", null, result =>
+{
+    if (result.Status == NavigationStatus.ViewNotFound)
+        Console.WriteLine(result.ErrorMessage);           // error message
+});
+```
+
+> `NavigationHistoryEntry`: `ViewZoneName`, `ViewKey`, `Parameters`, `Timestamp`.
+
+---
+
+## Navigation lifecycle interfaces
+
+Three interfaces, implement any combination as needed.
+
+| Interface | Member | Description |
+| --------- | ------ | ----------- |
+| `INavigationLifecycle` | `bool KeepAlive` | `true` keeps the instance after leaving (default false) |
+| | `bool ShouldReuseInstance(ctx)` | Whether to reuse an existing instance |
+| | `void OnNavigationEnter(ctx)` | Called on entering |
+| | `void OnNavigationExit(ctx)` | Called on leaving |
+| `IConfirmNavigationRequest` | `void ConfirmNavigationRequest(ctx, Action<bool> callback)` | Confirm before leaving; `true` allows, `false` cancels |
+| `IHistoryRecordable` | `bool RecordInHistory` | Whether to record this navigation in history |
+
+```csharp
+public class DetailViewModel : ObservableObject,
+    INavigationLifecycle, IConfirmNavigationRequest, IHistoryRecordable
+{
+    public bool KeepAlive => true;                                    // cache instance
+    public bool RecordInHistory => true;                              // record in history
+
+    public bool ShouldReuseInstance(NavigationContext ctx) => true;
+
+    public void OnNavigationEnter(NavigationContext ctx) { }          // initialize
+    public void OnNavigationExit(NavigationContext ctx) { }           // clean up
+
+    // Async confirmation: show dialog, then report result (true=allow, false=cancel)
+    public void ConfirmNavigationRequest(NavigationContext ctx, Action<bool> callback)
+        => dialog.ShowDialog("Confirm", null,
+            r => callback(r.Result == ButtonResult.Yes));
+}
+```
+
+> A ViewModel implementing `IDisposable` is disposed automatically when evicted from cache (`KeepAlive=false` + leave, LRU full, or zone unloaded) — unregister messenger subscriptions and stop timers here.
+
+---
+
+## INavigationHistory
+
+| Member | Description |
+| ------ | ----------- |
+| `CanGoBack` / `CanGoForward` | Whether back / forward is available |
+| `BackStack` | Back-stack entries (earliest → current) |
+| `CurrentEntry` | Current entry, null if empty |
+| `GoBack()` / `GoForward()` | Navigate back / forward, throws if unavailable |
+| `Clear()` | Clear all history |
+
+```csharp
+nav.NavigateTo("Main", "Views.A", null, result =>
+{
+    var history = result.Context.History;
+    if (history is { CanGoBack: true }) history.GoBack();             // check first
+    if (history is { CanGoForward: true }) history.GoForward();
+
+    foreach (var e in history?.BackStack ?? Enumerable.Empty<NavigationHistoryEntry>())
+        Console.WriteLine($"{e.ViewKey} @ {e.Timestamp:HH:mm:ss}");
+
+    history?.Clear();                                                // e.g. on logout
+});
+```
+
+> ⚠️ `GoBack()` / `GoForward()` throw when `CanGoXxx == false` — check first.
+
+---
+
+## IDialogService
+
+| Method | Description |
+| ------ | ----------- |
+| `Show(viewKey, parameters, callback, windowKey)` | Show non-modal dialog |
+| `ShowDialog(viewKey, parameters, callback, windowKey)` | Show modal dialog (blocks UI) |
+
+```csharp
+IDialogService dialog = ServiceProvider.GetRequiredService<IDialogService>();
+
+dialog.Show("Settings", new DialogParameters { { "tab", "general" } },
+    result => { /* closed callback */ });                    // non-modal
+
+dialog.ShowDialog("Confirm",                                 // modal
+    new DialogParameters { { "message", "Delete?" } },        // parameters
+    result =>
+    {
+        if (result.Result == ButtonResult.Yes) { /* confirmed */ }
+    },
+    windowKey: "popup");                                      // custom window (optional)
+```
+
+> `Show` / `ShowDialog` each have 8 convenience overloads that omit parameters, callback, or `windowKey` (e.g. `Show("Settings")`, `Show("Settings", callback)`) — behavior matches the full signature. **Dialog ViewModels must implement `IDialogLifecycle`**, otherwise `DialogLifecycleException` is thrown.
+
+---
+
+## IDialogLifecycle
+
+| Member | Description |
+| ------ | ----------- |
+| `event Action<DialogResult> RequestClose` | ViewModel raises it to request close, carrying a result |
+| `bool CanCloseDialog()` | Whether closing is allowed |
+| `void OnDialogOpening(DialogParameters)` | Called on open with parameters |
+| `void OnDialogClosed()` | Called after close, clean up |
+
+```csharp
+public partial class ConfirmVM : ObservableObject, IDialogLifecycle
+{
+    [ObservableProperty] private string _message = "";
+
+    public event Action<DialogResult> RequestClose = delegate { };
+
+    public bool CanCloseDialog() => true;
+
+    public void OnDialogOpening(DialogParameters p)
+        => Message = p.GetValue<string>("message") ?? "";              // read incoming parameters
+
+    public void OnDialogClosed() { }                                   // clean up
+
+    private void Confirm() => RequestClose(new DialogResult(ButtonResult.Yes));  // request close with result
+    private void Cancel()  => RequestClose(new DialogResult(ButtonResult.No));
+}
+```
+
+**ButtonResult / DialogResult / DialogParameters:**
+
+| Type | Members |
+| ---- | ------- |
+| `ButtonResult` | `None`, `OK`, `Cancel`, `Yes`, `No` |
+| `DialogResult` | `Result` (ButtonResult), `Parameters` (DialogParameters?) |
+| `DialogParameters` | Same as `NavigationParameters`: `GetValue<T>` / `TryGetValue<T>` / query-string constructor |
+
+```csharp
+var result = new DialogResult(ButtonResult.OK,                         // button result
+    new DialogParameters { { "file", "a.txt" } });                     // return parameters
+RequestClose?.Invoke(result);
+```
+
+---
+
+## IDialogWindow
+
+A custom window must **inherit `Window` and implement `IDialogWindow`**. The framework ships a default `DialogWindow`; custom windows are usually unnecessary.
+
+| Member | Description |
+| ------ | ----------- |
+| `DataContext` / `Content` / `Owner` / `Style` | Content properties |
+| `DialogResult` | WPF standard result (`bool?`) |
+| `Result` | Framework result (`DialogResult?`) |
+| `WindowStartupLocation` | Startup location |
+| `Closed` / `Closing` / `Loaded` | Window events |
+| `Show()` / `ShowDialog()` / `Close()` | Window behaviors |
+
+```csharp
+public partial class MyDialogWindow : Window, IDialogWindow
+{
+    public MyDialogWindow() => InitializeComponent();
+    public DialogResult? Result { get; set; }                          // must implement
+}
+
+services.AddDialogWindow<MyDialogWindow>();                            // register, then select via windowKey
+```
+
+---
+
+## Dialog attached properties (XAML)
+
+Set on the **dialog content view (UserControl)**; `DialogService` reads them and applies them to the window — works for both default and custom windows.
+
+| Attached property | Type | Description |
+| ----------------- | ---- | ----------- |
+| `rj:Dialog.WindowStyle` | `Style` | Window style (supports inline definition) |
+| `rj:Dialog.WindowStartupLocation` | `WindowStartupLocation` | Startup location, default `CenterOwner` |
+
+```xml
+<UserControl x:Class="MyApp.Dialogs.ConfirmView"
+             xmlns:rj="http://rji.mvvm.wpf/views"
+             rj:Dialog.WindowStartupLocation="CenterOwner">
+    <rj:Dialog.WindowStyle>
+        <Style TargetType="Window">
+            <Setter Property="Width" Value="400" />
+            <Setter Property="Height" Value="250" />
+        </Style>
+    </rj:Dialog.WindowStyle>
+    <!-- content -->
+</UserControl>
+```
+
+> Built on standard WPF dependency properties; theoretically compatible with MaterialDesignThemes / MahApps.Metro / HandyControl — verify with a real test.
+
+---
+
+## IUIDispatcher / IDispatcherMessenger
+
+| Interface | Member | Description |
+| --------- | ------ | ----------- |
+| `IUIDispatcher` | `Invoke(action, priority?)` | Synchronously dispatch to UI thread (inline if already there) |
+| | `Task InvokeAsync(action, priority?)` | Asynchronously dispatch to UI thread |
+| | `bool CheckAccess()` | Whether current thread is the UI thread |
+| `IDispatcherMessenger` | extends `IMessenger` | Messenger with automatic UI-thread dispatch |
+| extensions | `Register<T>(recipient, handler, mode?)` | Register handler, `mode` defaults to `UIThread` |
+| | `Send<T>(message)` | Send using the same default token as Register |
+
+`DispatchMode`: `UIThread` (default, handler auto-dispatched to UI thread) / `PublisherThread` (runs on sender's thread with no dispatch overhead).
 
 ```csharp
 public class DataViewModel
@@ -191,708 +479,251 @@ public class DataViewModel
     private readonly IDispatcherMessenger _messenger;
     public DataViewModel(IDispatcherMessenger messenger) => _messenger = messenger;
 
-    // Background thread sends → handler executes on UI thread
-    public void OnDataReceived(float value) =>
-        _messenger.Send(new DataUpdatedMessage(value));
+    // Send from a background thread → handler automatically runs on UI thread
+    public void OnDataReceived(float value)
+        => _messenger.Send(new DataUpdatedMessage(value));
+
+    // Register: can update bound properties directly, no Dispatcher.Invoke needed
+    public void Subscribe() => _messenger.Register<DataUpdatedMessage>(this,
+        (r, m) => Value = m.Value, DispatchMode.UIThread);
 }
 
-// Receiver — safe to update bindings
-public class DisplayViewModel
-{
-    public DisplayViewModel(IDispatcherMessenger messenger) =>
-        messenger.Register<DataUpdatedMessage>(this, (r, m) =>
-        {
-            DataValue = m.Value; // no Dispatcher.Invoke needed
-        });
-}
+public record DataUpdatedMessage(float Value);
 
-public class DataUpdatedMessage(float value)
-{
-    public float Value { get; } = value;
-}
+// Manual dispatch when needed
+await dispatcher.InvokeAsync(() => Text = "Updated");
 ```
 
-**Specify dispatch mode**: control whether the handler is dispatched to the UI thread via `DispatchMode`:
+> ⚠️ **Use the injected `IDispatcherMessenger`**, not `WeakReferenceMessenger.Default` — otherwise handlers won't switch to the UI thread. Use the companion `Send` extension too, so the token matches.
 
-```csharp
-// Default: dispatch to UI thread (same as above)
-messenger.Register<Msg>(this, handler);
-messenger.Register<Msg>(this, handler, DispatchMode.UIThread);
+---
 
-// Publisher thread: handler runs on the same thread as Send — no dispatch, no try-catch
-messenger.Register<Msg>(this, handler, DispatchMode.PublisherThread);
-```
+# 3. Source Generators
 
-> `DispatchMode.PublisherThread` is useful for logging, cache updates, or other non-UI work — the handler runs inline with no dispatch overhead.
+A Roslyn incremental generator emits registration code at compile time, **removing manual registration boilerplate**. All attributes are in namespace `RJi.Mvvm.Wpf`.
 
-> **Manual dispatch**: `IUIDispatcher` is also registered in the container, wrapping `Application.Current.Dispatcher` for when you need it.
+> ⚠️ net48 must be converted to an SDK-style project first (see [Installation](#installation)), otherwise the generators won't run.
 
-> **Full docs**: [CommunityToolkit.Mvvm](https://learn.microsoft.com/en-us/dotnet/communitytoolkit/mvvm/)
+## Registration steps
 
-### Define View Zone
-
-```xml
-<!-- MainWindow.xaml -->
-<Window x:Class="MyApp.MainWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:rj="http://rji.mvvm.wpf/views">
-
-    <Grid>
-        <ContentControl rj:ViewZone.Name="Main" />
-        <ContentControl rj:ViewZone.Name="Sidebar" />
-    </Grid>
-</Window>
-```
-
-## Navigation API
-
-### Basic Navigation
-
-```csharp
-// Get navigation service via DI
-INavigationService navigationService = serviceProvider.GetRequiredService<INavigationService>();
-
-// Navigate to view with callback
-navigationService.NavigateTo(
-    viewZoneName: "Main",
-    viewKey: "Home",
-    parameters: new NavigationParameters { { "userId", 123 } },
-    navigationCallback: result => {
-        if (result.Status == NavigationStatus.Success) {
-            // Navigation succeeded
-        } else if (result.Status == NavigationStatus.Canceled) {
-            // User canceled navigation
-        }
-    });
-
-// Set initial view (skips confirmation and history)
-navigationService.SetInitialView("Main", "Home", null);
-```
-
-### Navigation Context and Parameters
-
-```csharp
-// Create navigation parameters
-var parameters = new NavigationParameters {
-    { "id", 1 },
-    { "name", "Test" }
-};
-
-// Or from query string
-var paramsFromQuery = new NavigationParameters("id=1&name=Test");
-
-// Retrieve parameters in ViewModel
-public void OnNavigationEnter(NavigationContext context) {
-    int? userId = context.Parameters?.GetValue<int>("userId");
-    string? name = context.Parameters?.GetValue<string>("name");
-}
-```
-
-### Navigation Lifecycle
-
-```csharp
-public class HomeViewModel : ObservableObject, INavigationLifecycle
-{
-    // Keep view instance alive after navigation (default: false)
-    public bool KeepAlive => true;
-
-    // Check if existing instance should be reused
-    public bool ShouldReuseInstance(NavigationContext context) => true;
-
-    // Called when entering the view
-    public void OnNavigationEnter(NavigationContext context) {
-        // Initialize data
-    }
-
-    // Called when leaving the view
-    public void OnNavigationExit(NavigationContext context) {
-        // Cleanup resources
-    }
-}
-```
-
-> **Tip**: If your ViewModel implements `IDisposable`, the framework will automatically call `Dispose()` when the view is evicted from the navigation cache (e.g., `KeepAlive=false` on navigation away, LRU cache full, or ViewZone unloaded). This is useful for releasing messenger subscriptions, timers, and other managed resources:
-
-> ```csharp
-> public class MyViewModel : ObservableObject, INavigationLifecycle, IDisposable
-> {
->     public void Dispose()
->     {
->         WeakReferenceMessenger.Default.UnregisterAll(this);
->     }
-> }
-> ```
-
-> **Note**: The callback pattern supports async confirmation scenarios (e.g., dialog-based confirmation). If the View does not implement `IConfirmNavigationRequest`, navigation proceeds automatically.
-
-### Navigation History
-
-Implement `IHistoryRecordable` to control whether a view is recorded in navigation history:
-
-```csharp
-public class MyViewModel : ObservableObject, IHistoryRecordable
-{
-    /// <summary>
-    /// true means this navigation will be recorded (supports GoBack/GoForward);
-    /// false means skip history recording.
-    /// </summary>
-    public bool RecordInHistory => true;
-}
-```
-
-After navigation completes, obtain `INavigationHistory` from `NavigationResult` for back/forward operations:
-
-```csharp
-navigationService.NavigateTo("Main", "Views.MyView", parameters, result =>
-{
-    if (result.Status == NavigationStatus.SuccessWithHistory)
-    {
-        var history = result.Context.History;
-        if (history != null)
-        {
-            // Back/Forward navigation
-            history.GoBack();
-            history.GoForward();
-
-            // Check availability
-            bool canBack = history.CanGoBack;
-            bool canForward = history.CanGoForward;
-        }
-    }
-});
-```
-
-## Dialog API
-
-### Show Dialog
-
-```csharp
-IDialogService dialogService = serviceProvider.GetRequiredService<IDialogService>();
-
-// Show non-modal dialog
-dialogService.Show(
-    viewKey: "Settings",
-    parameters: new DialogParameters { { "config", configData } },
-    dialogCallback: result => {
-        if (result.Result == ButtonResult.OK) {
-            // Handle OK
-        }
-    });
-
-// Show modal dialog (blocks UI)
-dialogService.ShowDialog(
-    viewKey: "Confirm",
-    parameters: new DialogParameters { { "message", "Are you sure?" } },
-    dialogCallback: result => {
-        if (result.Result == ButtonResult.Yes) {
-            // User confirmed
-        }
-    });
-```
-
-### Dialog Lifecycle
-
-> **Important**: Dialog ViewModels **must implement `IDialogLifecycle` interface**, otherwise a `DialogLifecycleException` will be thrown when showing the dialog.
-
-```csharp
-public class ConfirmDialogViewModel : ObservableObject, IDialogLifecycle
-{
-    // Event to request dialog close
-    public event Action<DialogResult> RequestClose = delegate { };
-
-    // Check if dialog can be closed
-    public bool CanCloseDialog() => true;
-
-    // Called when dialog is opening
-    public void OnDialogOpening(DialogParameters parameters) {
-        // Initialize with parameters
-        Message = parameters.GetValue<string>("message");
-    }
-
-    // Called after dialog is closed
-    public void OnDialogClosed() {
-        // Cleanup
-    }
-
-    // Close dialog programmatically
-    private void CloseWithResult(ButtonResult result) {
-        RequestClose.Invoke(new DialogResult(result));
-    }
-}
-```
-
-### Dialog Window Attached Properties
-
-The framework provides `Dialog` attached properties, **set on the dialog content view (UserControl)**, for configuring dialog window behavior:
-
-```xml
-<UserControl x:Class="MyApp.Dialogs.ConfirmDialogView"
-             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:rj="http://rji.mvvm.wpf/views"
-             rj:Dialog.WindowStartupLocation="CenterOwner">
-
-    <!-- Define window style inline -->
-    <rj:Dialog.WindowStyle>
-        <Style TargetType="Window">
-            <Setter Property="Background" Value="Bisque" />
-            <Setter Property="Width" Value="400" />
-            <Setter Property="Height" Value="250" />
-        </Style>
-    </rj:Dialog.WindowStyle>
-
-    <StackPanel Margin="20">
-        <TextBlock FontSize="20" Text="Dialog Content" />
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-            <Button Content="OK" Command="{Binding OkCommand}" />
-            <Button Content="Cancel" Command="{Binding CancelCommand}" />
-        </StackPanel>
-    </StackPanel>
-</UserControl>
-```
-
-**Attached Properties:**
-
-| Property                          | Type                    | Description                                               |
-| --------------------------------- | ----------------------- | --------------------------------------------------------- |
-| `rj:Dialog.WindowStyle`           | `Style`                 | Sets the dialog window style (supports inline definition) |
-| `rj:Dialog.WindowStartupLocation` | `WindowStartupLocation` | Sets window startup position (default: CenterOwner)       |
-
-**How It Works:**
-
-When `DialogService` shows a dialog, it reads these attached property values from the UserControl and then **explicitly sets** them on the dialog window object. This means:
-
-- Properties work with the **default dialog window**
-- Properties also override default settings when using **custom dialog windows**
-
-**Third-Party Library Compatibility:**
-
-Attached properties use standard WPF DependencyProperty mechanism and are theoretically compatible with all WPF-based UI libraries, including the following free and open-source libraries:
-
-- MaterialDesignThemes
-- MahApps.Metro
-- HandyControl
-
-> **Note**: Testing is recommended before production use.
-
-### Custom Dialog Window
-
-The framework **provides a default `DialogWindow` implementation** that works out of the box. Custom dialog windows are only needed when you require special styling or behavior.
-
-> **Note**: Custom dialog windows **must inherit from `Window` and implement `IDialogWindow` interface** to be registered and used.
-
-#### Step 1: Create Custom Window
-
-```csharp
-// CustomDialogWindow.xaml.cs
-public partial class CustomDialogWindow : Window, IDialogWindow
-{
-    public CustomDialogWindow()
-    {
-        InitializeComponent();
-    }
-
-    // Must implement IDialogWindow interface
-    public DialogResult? Result { get; set; }
-}
-```
-
-#### Step 2: Register Custom Window
-
-```csharp
-// In ConfigureServices  (requires using RJi.Mvvm.Wpf.IoC;)
-protected override void ConfigureServices(IServiceCollection services)
-{
-    // Register default custom dialog window
-    services.AddDialogWindow<CustomDialogWindow>();
-
-    // Or register multiple window types with keys
-    services.AddDialogWindow<CustomDialogWindow>("CustomKey");
-    services.AddDialogWindow<AnotherDialogWindow>("AnotherKey");
-}
-```
-
-#### Step 3: Show Dialog with Specific Window
-
-```csharp
-// Use default window
-dialogService.ShowDialog("Confirm", parameters, callback);
-
-// Use specific window by key
-dialogService.ShowDialog(
-    viewKey: "Settings",
-    parameters: parameters,
-    dialogCallback: callback,
-    windowKey: "CustomKey"); // Specify which window to use
-```
-
-### Button Results
-
-```csharp
-// Common button results
-public enum ButtonResult {
-    None,    // Default, no result
-    OK,      // OK button clicked
-    Cancel,  // Cancel button clicked
-    Yes,     // Yes button clicked
-    No       // No button clicked
-}
-```
-
-### Dialog Result
-
-```csharp
-public class DialogResult {
-    public ButtonResult Result { get; }
-    public DialogParameters? Parameters { get; }
-}
-```
-
-### Navigation Result
-
-```csharp
-public class NavigationResult {
-    public NavigationStatus Status { get; set; }
-    public NavigationContext Context { get; }
-    public Exception? Exception { get; set; }
-    public string? ErrorMessage { get; set; }
-}
-
-public enum NavigationStatus {
-    Success,              // Navigated (no history)
-    SuccessWithHistory,   // Navigated (recorded in history)
-    ViewNotFound,
-    ViewZoneNotFound,
-    Canceled,
-    InvalidContentHost,
-    ViewInitializationFailed
-}
-```
-
-## Exception Handling
-
-### Custom Exceptions
-
-```csharp
-try {
-    navigationService.NavigateTo("Main", "NonExistentView", null, null);
-}
-catch (ViewNotFoundException ex) {
-    // View not registered
-    Console.WriteLine($"View '{ex.ViewKey}' not found");
-}
-catch (ViewZoneNotFoundException ex) {
-    // View zone not found
-    Console.WriteLine($"View zone '{ex.ViewZoneName}' not found");
-}
-catch (NavigationCanceledException) {
-    // User canceled navigation
-}
-catch (NavigationException ex) {
-    // Generic navigation error
-    Console.WriteLine($"Navigation failed: {ex.Message}");
-}
-
-// Dialog exceptions
-try {
-    dialogService.ShowDialog("MissingDialog", null, null);
-}
-catch (DialogViewNotFoundException ex) {
-    // Dialog view not registered
-    Console.WriteLine($"Dialog view '{ex.ViewKey}' not registered");
-}
-catch (DialogWindowNotFoundException ex) {
-    // Custom dialog window not registered
-    Console.WriteLine($"Dialog window '{ex.WindowKey}' not registered");
-}
-catch (DialogWindowContentException ex) {
-    // View type is Window, cannot be used as dialog content
-    Console.WriteLine($"Invalid dialog content: {ex.ViewKey}");
-}
-catch (DialogViewTypeNotSupportedException ex) {
-    // View type is not FrameworkElement
-    Console.WriteLine($"Unsupported view type: {ex.ViewType}");
-}
-catch (DialogLifecycleException ex) {
-    // ViewModel does not implement IDialogLifecycle interface
-    Console.WriteLine($"ViewModel missing IDialogLifecycle: {ex.DataContextType}");
-}
-catch (DialogException ex) {
-    // Generic dialog error
-    Console.WriteLine($"Dialog operation failed: {ex.Message}");
-}
-```
-
-## Registration Extensions
-
-The framework provides three core extension methods (namespace `RJi.Mvvm.Wpf.IoC`) for registering navigation views, dialog views, and custom dialog windows:
-
-```csharp
-public static class IServiceCollectionExtension
-{
-    // Register navigation view with its ViewModel
-    public static IServiceCollection AddViewToNavigation<TView, TViewModel>(
-        this IServiceCollection services, string? key = null)
-        where TView : UserControl where TViewModel : class;
-
-    // Register dialog view with its ViewModel
-    public static IServiceCollection AddViewToDialog<TView, TViewModel>(
-        this IServiceCollection services, string? key = null)
-        where TView : UserControl where TViewModel : class, IDialogLifecycle;
-
-    // Register custom dialog window
-    public static IServiceCollection AddDialogWindow<TDialogWindow>(
-        this IServiceCollection services, string? key = null)
-        where TDialogWindow : Window, IDialogWindow;
-}
-```
-
-### Registration Notes
-
-> **Note**:
->
-> - Navigation view registration only supports `UserControl` and `ContentControl` types. Other control types (such as `Window`, `Page`, etc.) are not supported as navigation views. Dialog views also only support `UserControl` and `ContentControl`.
-> - **Generic Constraints**: `AddViewToNavigation<TView, TViewModel>` requires `TView : UserControl` and `TViewModel : class`; `AddViewToDialog<TView, TViewModel>` requires `TView : UserControl` and `TViewModel : class, IDialogLifecycle`; `AddDialogWindow<TDialogWindow>` requires `TDialogWindow : Window, IDialogWindow`.
-> - **Key Conflict Handling**: When registering a **different** view type with the same key, an `InvalidOperationException` is thrown. Registering the same view type again is silently ignored.
-> - **DataContext Priority**: If a view already has a `DataContext` (e.g., set manually or via XAML binding), the registered ViewModel will not be used, supporting View-First patterns.
-> - **Default Lifetime**: Views registered via extension methods are **Transient** by default. For other lifetimes (Singleton, Scoped), simply register them manually in the container — **registration order does not matter**.
-
-## Source Generator
-
-The framework includes a Roslyn source generator that eliminates manual registration boilerplate.
-
-> **Prerequisite**: For net48 targets, configure the SDK-style project as shown at the top of this document; otherwise the framework source generators below won't work.
-
-### Usage
-
-Replace manual registration with a single call in `ConfigureServices`:
+1. Annotate classes with the attributes below (all 16 listed)
+2. Call `AddGeneratedRegistrations()` once in `ConfigureServices` (requires `using RJi.Mvvm.Wpf.IoC;`)
 
 ```csharp
 protected override void ConfigureServices(IServiceCollection services)
 {
-    services.AddGeneratedRegistrations();  // requires using RJi.Mvvm.Wpf.IoC;
+    services.AddGeneratedRegistrations();   // one line registers all annotated classes
 }
 ```
 
-### Attributes
+> Internally `AddGeneratedRegistrations()` expands to the corresponding `AddViewToNavigation` / `AddViewToDialog` / `AddDialogWindow` / `services.AddXxx` calls — fully equivalent to manual registration, and the two can be mixed.
 
-#### View Registration
+## View attributes
 
-| Attribute | Parameters | Default |
-|-----------|-----------|---------|
-| `[NavigationTarget]` | `viewType` (optional): explicit View type<br>`Key` (optional): custom registration key | `viewType` = found by convention<br>`Key` = `{Namespace.LastSegment}.{ViewType.Name}` |
-| `[DialogTarget]` | `viewType` (optional): explicit View type<br>`Key` (optional): custom registration key | same as above |
-| `[DialogWindow]` | `Key` (optional): custom registration key | `Key` = `{Namespace.LastSegment}.{WindowType.Name}` |
+| Attribute | Constructor params | Named param | Default key |
+| --------- | ------------------ | ----------- | ----------- |
+| `[NavigationTarget]` | `viewType` (optional, explicit View) | `Key` (optional) | `{namespace last segment}.{View type name}` |
+| `[DialogTarget]` | same | same | same |
+| `[DialogWindow]` | none | `Key` (optional) | `{namespace last segment}.{Window type name}` |
 
-**Parameter variations:**
 ```csharp
-[DialogTarget]                                   // viewType=convention, Key=default
-[DialogTarget(typeof(MyDialogView))]             // viewType=explicit,  Key=default
-[DialogTarget(Key = "custom")]                   // viewType=convention, Key=custom
-[DialogTarget(typeof(MyDialogView), Key = "custom")] // both explicit
-```
+[NavigationTarget]                                       // View by convention, default Key
+public partial class HomeVM : ObservableObject { }
 
-**Naming Convention**: When view type is not specified, the generator searches by convention — strip `ViewModel` suffix and look for the matching class in the `.Views` namespace. e.g., `ViewModels.MyView1ViewModel` → `Views.MyView1`.
+[NavigationTarget(Key = "home")]                         // custom Key
+public partial class AboutVM : ObservableObject { }
 
-**Source — your code:**
-```csharp
-[NavigationTarget]
-public partial class MyView1ViewModel { }
+[NavigationTarget(typeof(SpecialView))]                  // explicit View type
+public partial class SpecialVM : ObservableObject { }
 
-[NavigationTarget(Key = "home")]
-public partial class MyView2ViewModel { }
+[NavigationTarget(typeof(OtherView), Key = "other")]     // both specified
+public partial class OtherVM : ObservableObject { }
 
-[NavigationTarget(typeof(MyView3))]
-public partial class MyView3ViewModel { }
+[DialogTarget]                                           // dialog view (VM must implement IDialogLifecycle)
+public partial class ConfirmVM : IDialogLifecycle { }
 
-[DialogTarget]
-public partial class MyDlg1ViewModel : IDialogLifecycle { }
-
-[DialogTarget(Key = "edit")]
-public partial class MyDlg2ViewModel : IDialogLifecycle { }
-
-[DialogWindow]
+[DialogWindow]                                           // custom dialog window
 public partial class MyDialogWindow { }
 
-[DialogWindow(Key = "popup")]
-public partial class MyPopupWindow { }
+[DialogWindow(Key = "popup")]                            // keyed, multiple windows allowed
+public partial class PopupWindow { }
 ```
 
-**Generated equivalent (inside `AddGeneratedRegistrations`):**
+**Generated equivalent code** (all inside `AddGeneratedRegistrations()`):
+
 ```csharp
-services.AddViewToNavigation<Views.MyView1, ViewModels.MyView1ViewModel>();
-services.AddViewToNavigation<Views.MyView2, ViewModels.MyView2ViewModel>("home");
-services.AddViewToNavigation<Views.MyView3, ViewModels.MyView3ViewModel>();
-services.AddViewToDialog<Views.MyDlg1, ViewModels.MyDlg1ViewModel>();
-services.AddViewToDialog<Views.MyDlg2, ViewModels.MyDlg2ViewModel>("edit");
+services.AddViewToNavigation<Views.Home, ViewModels.HomeVM>();
+services.AddViewToNavigation<Views.About, ViewModels.AboutVM>("home");
+services.AddViewToNavigation<Views.SpecialView, ViewModels.SpecialVM>();
+services.AddViewToNavigation<Views.OtherView, ViewModels.OtherVM>("other");
+services.AddViewToDialog<Views.Confirm, ViewModels.ConfirmVM>();
 services.AddDialogWindow<Views.MyDialogWindow>();
-services.AddDialogWindow<Views.MyPopupWindow>("popup");
+services.AddDialogWindow<Views.PopupWindow>("popup");
 ```
 
-#### DI Registration
+> **Naming convention**: when no View type is given, the ViewModel class name must end with `ViewModel` (e.g. `HomeViewModel` → `Home`); it searches the `.Views` namespace for `{baseName}` or `{baseName}View` (e.g. `Views.Home`, `Views.HomeView`). If not found, compile error `RJI001` is emitted and the registration is skipped — check naming or pass `viewType` explicitly.
 
-| Attribute | Parameters | Default |
-|-----------|-----------|---------|
-| `[AddSingleton]` | `serviceType` (optional): interface type | `serviceType` = class itself |
-| `[AddSingleton(typeof(IService))]` | `serviceType` + `implementationType` (optional) | `implementationType` = class itself |
-| `[AddScoped]` / `[AddTransient]` | same pattern | — |
-| `[TryAddSingleton]` | same as `[AddSingleton]`, skips if registered | — |
-| `[AddKeyedSingleton("key")]` | `serviceType` (optional) + `key` | `serviceType` = class itself |
-| `[AddKeyedTransient("key")]` | same pattern | — |
+## DI attributes (12)
+
+Three lifetimes × four registration styles, with uniform constructor signatures — only the method name differs.
+
+| Attribute | Constructor overloads | Generated call |
+| --------- | --------------------- | -------------- |
+| `[AddSingleton]` | `()` / `(serviceType)` / `(serviceType, implType)` | `AddSingleton<T>()` or `AddSingleton<TService,TImpl>()` |
+| `[AddScoped]` | same | `AddScoped<...>` |
+| `[AddTransient]` | same | `AddTransient<...>` |
+| `[TryAddSingleton]` | same | `TryAddSingleton<...>` (skip if registered) |
+| `[TryAddScoped]` / `[TryAddTransient]` | same | same pattern |
+| `[AddKeyedSingleton]` | `(key)` / `(serviceType, key)` / `(serviceType, implType, key)` | `AddKeyedSingleton<...>(key)` |
+| `[AddKeyedScoped]` / `[AddKeyedTransient]` | same | same pattern |
+| `[TryAddKeyedSingleton]` | same | `TryAddKeyedSingleton<...>(key)` |
+| `[TryAddKeyedScoped]` / `[TryAddKeyedTransient]` | same | same pattern |
 
 ```csharp
-[AddSingleton(typeof(IMyService))]
+[AddSingleton(typeof(IMyService))]                        // service type = interface, impl = annotated class
 internal class MyService : IMyService { }
 
-[AddKeyedSingleton(typeof(IMyService), "backup")]
-internal class MyBackupService : IMyService { }
+[AddScoped(typeof(IMyService), typeof(OtherService))]     // explicit implementation type
+internal class Marker { }
 
-[AddSingleton]
-internal partial class MainWindowViewModel : ObservableObject { }
+[TryAddTransient]                                         // register self, skip if registered
+internal class Helper { }
+
+[AddKeyedSingleton("backup")]                             // keyed: key only
+internal class BackupService { }
+
+[AddKeyedSingleton(typeof(IMyService), "primary")]        // keyed: interface + key
+internal class PrimaryService : IMyService { }
+
+[AddKeyedTransient(typeof(IMyService), typeof(OtherService), "second")]  // keyed: interface + impl + key
+internal class SecondMarker { }
 ```
 
-**Generated equivalent (inside `AddGeneratedRegistrations`):**
+**Generated equivalent code:**
+
 ```csharp
 services.AddSingleton<IMyService, MyService>();
-services.AddKeyedSingleton<IMyService, MyBackupService>("backup");
-services.AddSingleton<MainWindowViewModel>();
+services.AddScoped<IMyService, OtherService>();
+services.TryAddTransient<Helper>();
+services.AddKeyedSingleton<BackupService>("backup");
+services.AddKeyedSingleton<IMyService, PrimaryService>("primary");
+services.AddKeyedTransient<IMyService, OtherService>("second");
 ```
 
-All 12 DI attributes are available: `Add`/`TryAdd` variants for `Singleton`/`Scoped`/`Transient`, plus `AddKeyed`/`TryAddKeyed` variants.
+> `TryAdd*` only takes effect when the service type is not yet registered; `*Keyed*` variants distinguish multiple implementations of the same service type by key. Keyed services require a recent MSDI version (net48: verify support).
 
-### ViewModel Locator
+## ViewModelLocator
 
-Mark a `partial class` with `[ViewModelLocator]` to generate strongly-typed accessor properties for all registered ViewModels. The generator collects ViewModel types from both MVVM and DI registrations (DI only when class name ends with `ViewModel`), deduplicates, and emits one property per type:
+Mark a `partial class` with `[ViewModelLocator]` to generate strongly-typed properties for all registered ViewModels.
+
+- **Collection**: ViewModels from view attributes + DI registrations whose **implementation class name ends with `ViewModel`**, deduplicated
+- **Keyed registrations**: property name appends `_` + key (invalid chars replaced with `_`)
 
 ```csharp
 [ViewModelLocator]
 internal partial class VmLocator { }
 ```
 
-Given the registrations from the examples above, the generator produces:
+**Generated code:**
 
 ```csharp
 internal partial class VmLocator
 {
     private VmLocator() { }
-
     public static VmLocator Instance { get; } = new VmLocator();
 
-    // From [NavigationTarget], [DialogTarget], and DI attributes on ViewModel-ending classes
-    public MyView1ViewModel MyView1ViewModel => Ioc.Default.GetRequiredService<MyView1ViewModel>();
-    public MyView2ViewModel MyView2ViewModel => Ioc.Default.GetRequiredService<MyView2ViewModel>();
-    public MyView3ViewModel MyView3ViewModel => Ioc.Default.GetRequiredService<MyView3ViewModel>();
-    public MyDlg1ViewModel MyDlg1ViewModel => Ioc.Default.GetRequiredService<MyDlg1ViewModel>();
-    public MyDlg2ViewModel MyDlg2ViewModel => Ioc.Default.GetRequiredService<MyDlg2ViewModel>();
-    // Note: DI registrations whose class name does not end with "ViewModel"
-    // (e.g., MyBackupService) are excluded from the locator.
-    // Keyed ViewModel registrations get a suffixed property, e.g., MyView2ViewModel_home.
+    public HomeViewModel HomeViewModel =>
+        Ioc.Default.GetRequiredService<HomeViewModel>();
+    public ConfirmViewModel ConfirmViewModel =>
+        Ioc.Default.GetRequiredService<ConfirmViewModel>();
+    public SettingsViewModel SettingsViewModel_home =>    // keyed registration appends suffix
+        Ioc.Default.GetRequiredService<SettingsViewModel>();
 }
 ```
 
-**Usage — resolve from code:**
-```csharp
-var vm = VmLocator.Instance.MyView1ViewModel;
-```
+**Usage:**
 
-**Usage — XAML binding (code-behind):**
 ```csharp
-public partial class MyView1 : UserControl
+// In code
+var vm = VmLocator.Instance.HomeViewModel;
+
+// In XAML (declarative)
+<UserControl.DataContext>
+    <Binding Source="{x:Static local:VmLocator.Instance}" Path="HomeViewModel"/>
+</UserControl.DataContext>
+
+// Or in code-behind
+public partial class HomeView : UserControl
 {
-    public MyView1()
+    public HomeView()
     {
         InitializeComponent();
-        DataContext = VmLocator.Instance.MyView1ViewModel;
+        DataContext = VmLocator.Instance.HomeViewModel;
     }
 }
 ```
 
-**Usage — XAML binding (pure XAML via `x:Static`):**
-```xaml
-<UserControl x:Class="YourApp.Views.MyView1"
-             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:YourApp">
-    <UserControl.DataContext>
-        <Binding Source="{x:Static local:VmLocator.Instance}" Path="MyView1ViewModel"/>
-    </UserControl.DataContext>
-    <Grid>
-        <TextBlock Text="{Binding Title}"/>
-    </Grid>
-</UserControl>
+---
+
+# 4. Important Notes
+
+### View caching and cleanup
+
+- `KeepAlive = true` with `ShouldReuseInstance` returning `true` reuses the instance, avoiding re-initialization.
+- Cache uses LRU; the least-recently-used instance is evicted when full.
+- ViewModels implementing `IDisposable` are disposed on eviction.
+
+```csharp
+public class MyViewModel : ObservableObject, INavigationLifecycle, IDisposable
+{
+    public void Dispose() => WeakReferenceMessenger.Default.UnregisterAll(this);  // avoid subscription leaks
+}
 ```
 
-## API Reference
+### Messenger and default token
 
-### Navigation
+The framework messenger uses a shared `MessengerToken` used by the `Register<T>` / `Send<T>` extensions. **Do not mix** `WeakReferenceMessenger.Default` with the injected `IDispatcherMessenger` — messages won't arrive.
 
-| API                                   | Description                        |
-| ------------------------------------- | ---------------------------------- |
-| `INavigationService.NavigateTo()`     | Navigate to a view                 |
-| `INavigationService.SetInitialView()` | Set initial view (no confirmation) |
-| `INavigationHistory`                  | Back/forward navigation history    |
-| `INavigationLifecycle`                | Navigation lifecycle interface     |
-| `IConfirmNavigationRequest`           | Navigation confirmation interface  |
-| `IHistoryRecordable`                  | History recording interface        |
-| `NavigationContext`                   | Navigation context data            |
-| `NavigationParameters`                | Navigation parameters collection   |
-| `NavigationResult`                    | Navigation result with status      |
-| `NavigationStatus`                    | Navigation status enum             |
+---
 
-### Dialog
+# 5. Exception Handling
 
-| API                           | Description                  |
-| ----------------------------- | ---------------------------- |
-| `IDialogService.Show()`       | Show non-modal dialog        |
-| `IDialogService.ShowDialog()` | Show modal dialog            |
-| `IDialogLifecycle`            | Dialog lifecycle interface   |
-| `DialogResult`                | Dialog result object         |
-| `DialogParameters`            | Dialog parameters collection |
-| `ButtonResult`                | Button result enum           |
+| Exception | Description |
+| --------- | ----------- |
+| `NavigationException` | Navigation base exception (`Status` / `NavigationContext`) |
+| `ViewNotFoundException` | View not registered |
+| `ViewZoneNotFoundException` | View zone not found |
+| `ViewModelNotFoundException` | ViewModel not registered for the view key |
+| `ViewInitializationException` | View initialization failed |
+| `ViewZoneAlreadyRegisteredException` | Zone registered twice |
+| `NavigationCanceledException` | Navigation canceled by user |
+| `DialogException` | Dialog base exception |
+| `DialogViewNotFoundException` | Dialog view not registered |
+| `DialogWindowNotFoundException` | Custom window not registered |
+| `DialogWindowContentException` | View type is `Window`, cannot be dialog content |
+| `DialogViewTypeNotSupportedException` | View type is not a `FrameworkElement` |
+| `DialogLifecycleException` | ViewModel missing `IDialogLifecycle` |
 
-### Threading
+```csharp
+try
+{
+    nav.NavigateTo("Main", "NonExistentView", null, null);
+}
+catch (ViewNotFoundException ex)        { Console.WriteLine($"View not registered: {ex.ViewKey}"); }
+catch (ViewZoneNotFoundException ex)    { Console.WriteLine($"Zone not found: {ex.ViewZoneName}"); }
+catch (NavigationCanceledException)     { /* canceled by user */ }
+catch (NavigationException ex)          { Console.WriteLine($"Navigation failed: {ex.Message}"); }
 
-| API                          | Description                                    |
-| ---------------------------- | ---------------------------------------------- |
-| `IUIDispatcher`              | UI thread dispatcher interface                 |
-| `IUIDispatcher.Invoke()`     | Synchronously dispatch action to UI thread     |
-| `IUIDispatcher.InvokeAsync()`| Asynchronously dispatch action to UI thread    |
-| `IUIDispatcher.CheckAccess()`| Check if current thread is the UI thread       |
-| `IDispatcherMessenger`       | IMessenger interface with DispatchMode support                                  |
-| `DispatchMode`               | Dispatch mode enum (`UIThread` / `PublisherThread`)                             |
-| `IDispatcherMessengerExtensions.Register()` | Extension method to register with a specific DispatchMode |
-| `IDispatcherMessengerExtensions.Send()`     | Extension method to send with consistent default token   |
+try
+{
+    dialog.ShowDialog("MissingDialog", null, null);
+}
+catch (DialogViewNotFoundException ex)  { Console.WriteLine($"Dialog not registered: {ex.ViewKey}"); }
+catch (DialogLifecycleException ex)     { Console.WriteLine($"Missing IDialogLifecycle: {ex.DataContextType}"); }
+catch (DialogException ex)              { Console.WriteLine($"Dialog failed: {ex.Message}"); }
+```
 
-### Source Generator
-
-| API                              | Description                           |
-| -------------------------------- | ------------------------------------- |
-| `AddGeneratedRegistrations()`    | Single entry point for all generated registrations (namespace `RJi.Mvvm.Wpf.IoC`) |
-| `[NavigationTarget]`             | Register ViewModel for navigation     |
-| `[DialogTarget]`                 | Register ViewModel for dialog         |
-| `[DialogWindow]`                 | Register custom dialog window         |
-| `[ViewModelLocator]`             | Generate strongly-typed ViewModel locator |
-| `[AddSingleton]` / `[AddScoped]` / `[AddTransient]` | DI lifetime attributes |
-| `[AddKeyedSingleton]` / `[AddKeyedTransient]` | Keyed DI lifetime attributes |
-
-### Exceptions
-
-| Exception                         | Description                           |
-| --------------------------------- | ------------------------------------- |
-| `NavigationException`             | Base navigation exception             |
-| `ViewNotFoundException`           | View not registered                   |
-| `ViewZoneNotFoundException`       | View zone not found                   |
-| `ViewZoneAlreadyRegisteredException` | View zone already registered      |
-| `ViewModelNotFoundException`      | ViewModel not registered              |
-| `ViewInitializationException`     | View initialization failed            |
-| `NavigationCanceledException`     | Navigation canceled                   |
-| `DialogException`                 | Base dialog exception                 |
-| `DialogViewNotFoundException`     | Dialog view not registered            |
-| `DialogWindowNotFoundException`   | Custom dialog window not registered   |
-| `DialogWindowContentException`    | View is a Window, can't be content    |
-| `DialogViewTypeNotSupportedException` | View is not a FrameworkElement    |
-| `DialogLifecycleException`        | Missing IDialogLifecycle interface    |
+> ⚠️ Catch derived exceptions **before** the base `NavigationException` / `DialogException`, otherwise they'll be swallowed.
 
 ## License
 
