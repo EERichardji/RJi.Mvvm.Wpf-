@@ -1398,6 +1398,23 @@ await Task.Run(async () =>
 
 `CompositeCommandExecutionMode`：`All`（全部就绪才执行）、`Any`（任一就绪即启用，执行时跳过不可执行项）。空组均不可执行；子命令异常结束本次调用，已执行项不回滚。
 
+在同一组子命令上比较默认 All 与显式 Any。
+
+```csharp
+var ready = new RelayCommand(() => Console.WriteLine("Ready"));
+var blocked = new RelayCommand(() => { }, () => false);
+var all = new CompositeCommand();
+var any = new CompositeCommand(CompositeCommandExecutionMode.Any);
+foreach (var group in new[] { all, any })
+{
+    group.CanExecuteChanged += (_, _) => Console.WriteLine(group.CanExecute(null));
+    group.AddCommand(ready);
+    group.AddCommand(blocked);
+    if (group.CanExecute(null)) group.Execute(null);
+    group.RemoveCommand(blocked);
+}
+```
+
 ```csharp
 public partial class MainWindowViewModel : ObservableObject
 {
@@ -1477,23 +1494,6 @@ Roslyn 增量生成器在编译期产出注册代码。命名空间均为 `RJi.M
 
 ```csharp
 services.AddGeneratedRegistrations();  // 展开为对应的注册调用，与手动注册等价，可混用
-```
-
-在同一组子命令上比较默认 All 与显式 Any。
-
-```csharp
-var ready = new RelayCommand(() => Console.WriteLine("Ready"));
-var blocked = new RelayCommand(() => { }, () => false);
-var all = new CompositeCommand();
-var any = new CompositeCommand(CompositeCommandExecutionMode.Any);
-foreach (var group in new[] { all, any })
-{
-    group.CanExecuteChanged += (_, _) => Console.WriteLine(group.CanExecute(null));
-    group.AddCommand(ready);
-    group.AddCommand(blocked);
-    if (group.CanExecute(null)) group.Execute(null);
-    group.RemoveCommand(blocked);
-}
 ```
 
 ## 视图与窗口的注册特性

@@ -1398,6 +1398,23 @@ Namespace `RJi.Mvvm.Wpf.Commands`. Combines child commands into one bindable ent
 
 `CompositeCommandExecutionMode`: `All` (every child ready) and `Any` (at least one ready, skipping those not ready). Empty groups are non-executable; a child exception ends the call without rolling back executed commands.
 
+Compare the default All mode with explicit Any using the same child commands.
+
+```csharp
+var ready = new RelayCommand(() => Console.WriteLine("Ready"));
+var blocked = new RelayCommand(() => { }, () => false);
+var all = new CompositeCommand();
+var any = new CompositeCommand(CompositeCommandExecutionMode.Any);
+foreach (var group in new[] { all, any })
+{
+    group.CanExecuteChanged += (_, _) => Console.WriteLine(group.CanExecute(null));
+    group.AddCommand(ready);
+    group.AddCommand(blocked);
+    if (group.CanExecute(null)) group.Execute(null);
+    group.RemoveCommand(blocked);
+}
+```
+
 ```csharp
 public partial class MainWindowViewModel : ObservableObject
 {
@@ -1477,23 +1494,6 @@ A Roslyn incremental generator emits registration code at compile time. All attr
 
 ```csharp
 services.AddGeneratedRegistrations();  // expands to matching registrations; equivalent to manual, can be mixed
-```
-
-Compare the default All mode with explicit Any using the same child commands.
-
-```csharp
-var ready = new RelayCommand(() => Console.WriteLine("Ready"));
-var blocked = new RelayCommand(() => { }, () => false);
-var all = new CompositeCommand();
-var any = new CompositeCommand(CompositeCommandExecutionMode.Any);
-foreach (var group in new[] { all, any })
-{
-    group.CanExecuteChanged += (_, _) => Console.WriteLine(group.CanExecute(null));
-    group.AddCommand(ready);
-    group.AddCommand(blocked);
-    if (group.CanExecute(null)) group.Execute(null);
-    group.RemoveCommand(blocked);
-}
 ```
 
 ## Registration attributes for views and windows
