@@ -1,5 +1,6 @@
 # RJi.Mvvm.Wpf
 
+[中文](README.zh.md)
 A WPF MVVM framework built on `CommunityToolkit.Mvvm` and `Microsoft.Extensions.DependencyInjection` (.NET 8 / .NET Framework 4.8). It brings view-zone navigation, dialogs, commands, messaging, ordered parameters, and DI together in one lightweight package, leaving application modularity to the host project's own composition.
 
 > **⚠️ .NET Framework 4.8**: Source generators require SDK-style project (`Microsoft.NET.Sdk`) with `<LangVersion>latest</LangVersion>`. See the full docs for migration steps.
