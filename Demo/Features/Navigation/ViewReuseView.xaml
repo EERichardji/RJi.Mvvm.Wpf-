@@ -1,0 +1,10 @@
+<UserControl x:Class="RJi.Mvvm.Wpf.Demo.Features.Navigation.ViewReuseView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Margin="18,12">
+        <TextBlock Style="{StaticResource ScenarioHeading}" Text="{DynamicResource Nav.Reuse}" />
+        <TextBlock Style="{StaticResource ScenarioIntro}" Text="{DynamicResource View.Reuse}" />
+        <TextBlock Text="{Binding Status}" FontWeight="SemiBold" />
+        <TextBlock x:Name="ViewInstance" Margin="0,6,0,0" />
+    </StackPanel>
+</UserControl>

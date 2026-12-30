@@ -1,0 +1,12 @@
+<UserControl x:Class="RJi.Mvvm.Wpf.Demo.Features.ViewZones.EquipmentTileView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Button Margin="0,0,6,6" Padding="6" MinHeight="52" Background="White" BorderBrush="#CBD5E1"
+            HorizontalContentAlignment="Stretch" Command="{Binding OpenCommand}"
+            AutomationProperties.Name="{Binding Device}" AutomationProperties.AutomationId="{Binding TileId}">
+        <StackPanel>
+            <TextBlock Text="{Binding Device}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Reading}" Foreground="#0F766E" />
+        </StackPanel>
+    </Button>
+</UserControl>

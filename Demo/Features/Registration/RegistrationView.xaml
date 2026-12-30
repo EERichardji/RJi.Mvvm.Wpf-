@@ -1,0 +1,65 @@
+<UserControl x:Class="RJi.Mvvm.Wpf.Demo.Features.Registration.RegistrationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:registration="clr-namespace:RJi.Mvvm.Wpf.Demo.Features.Registration"
+             xmlns:rji="http://rji.mvvm.wpf/xaml"
+             >
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="18,12">
+            <TextBlock Style="{StaticResource ScenarioHeading}"
+                       Text="{DynamicResource Nav.Registration}" />
+            <TextBlock Style="{StaticResource ScenarioIntro}"
+                       Text="{DynamicResource Registration.FormIntro}" />
+            <DockPanel Margin="0,0,0,8">
+                <TextBlock Margin="0,0,8,0"
+                           VerticalAlignment="Center"
+                           DockPanel.Dock="Left"
+                           Text="{DynamicResource Registration.DeviceNumber}" />
+                <TextBox Width="110"
+                         HorizontalAlignment="Left"
+                         AutomationProperties.AutomationId="RegistrationDeviceNumber"
+                         AutomationProperties.Name="{DynamicResource Registration.DeviceNumber}"
+                         Text="{Binding DeviceNumber, UpdateSourceTrigger=PropertyChanged}" />
+            </DockPanel>
+            <WrapPanel Margin="0,0,0,8">
+                <Button AutomationProperties.AutomationId="OpenManualDevice"
+                        Command="{Binding OpenDeviceCommand}"
+                        Content="{DynamicResource Registration.OpenManual}"
+                        Style="{StaticResource ScenarioButton}" />
+                <Button Command="{Binding OpenGeneratedCommand}"
+                        CommandParameter="Views.ApiGeneratedView"
+                        Content="{DynamicResource Registration.OpenGenerated}"
+                        Style="{StaticResource ScenarioButton}" />
+                <Button Command="{Binding OpenGeneratedCommand}"
+                        CommandParameter="Demo.Generated.One"
+                        Content="{DynamicResource Registration.OpenExplicit}"
+                        Style="{StaticResource ScenarioButton}" />
+                <Button Command="{Binding OpenGeneratedCommand}"
+                        CommandParameter="Demo.Generated.B"
+                        Content="{DynamicResource Registration.OpenAlias}"
+                        Style="{StaticResource ScenarioButton}" />
+                <Button Command="{Binding OpenGeneratedCommand}"
+                        CommandParameter="Equipment.Unknown"
+                        Content="{DynamicResource Registration.OpenMissing}"
+                        Style="{StaticResource ScenarioButton}" />
+                <Button AutomationProperties.AutomationId="ResetRegistrationPreview"
+                        Command="{Binding ResetPreviewCommand}"
+                        Content="{DynamicResource Registration.ResetPreview}"
+                        Style="{StaticResource ScenarioButton}" />
+            </WrapPanel>
+            <TextBlock Margin="0,0,0,8"
+                       AutomationProperties.AutomationId="RegistrationFeedback"
+                       Text="{Binding Feedback}"
+                       TextWrapping="Wrap" />
+            <GroupBox Header="{DynamicResource Registration.Preview}">
+                <ContentControl MinHeight="94"
+                                rji:ViewZone.Name="Registration.Preview" />
+            </GroupBox>
+            <Expander Margin="0,8,0,0"
+                      Header="{DynamicResource Registration.Locator}">
+                <registration:LocatorDemoView />
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,9 @@
+<UserControl x:Class="RJi.Mvvm.Wpf.Demo.Features.Navigation.NavigationLifecycleView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Margin="18,12">
+        <TextBlock Style="{StaticResource ScenarioHeading}" Text="{DynamicResource Nav.Lifecycle}" />
+        <TextBlock Style="{StaticResource ScenarioIntro}" Text="{DynamicResource View.Release}" />
+        <TextBlock Text="{Binding Status}" FontWeight="SemiBold" />
+    </StackPanel>
+</UserControl>

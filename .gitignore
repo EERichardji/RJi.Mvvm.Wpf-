@@ -427,3 +427,12 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+## IDE / AI local configuration
+.idea/
+.workbuddy/
+.ai/
+.claude/
+.cursor/
+.copilot/
+.agent/

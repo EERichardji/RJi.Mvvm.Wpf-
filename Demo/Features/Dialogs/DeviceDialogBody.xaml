@@ -1,0 +1,31 @@
+<UserControl x:Class="RJi.Mvvm.Wpf.Demo.Features.Dialogs.DeviceDialogBody"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dialogs="clr-namespace:RJi.Mvvm.Wpf.Dialogs;assembly=RJi.Mvvm.Wpf">
+    <StackPanel Margin="20">
+        <StackPanel.Resources>
+            <Style TargetType="Button">
+                <Setter Property="Margin" Value="0,3,6,3" />
+                <Setter Property="Padding" Value="8,4" />
+            </Style>
+        </StackPanel.Resources>
+        <TextBlock FontSize="20" Text="{DynamicResource Dialog.Title}" />
+        <TextBlock Margin="0,8,0,0" Text="{Binding Details}" TextWrapping="Wrap" />
+        <TextBlock Margin="0,4,0,0" Text="{DynamicResource Dialog.CaptionClose}" TextWrapping="Wrap" />
+        <TextBlock Margin="0,4,0,0" Text="{Binding CloseStatus}" TextWrapping="Wrap" />
+        <Separator Margin="0,8" />
+        <WrapPanel>
+            <Button Content="{DynamicResource Dialog.Ok}" Command="{Binding CloseCommand}" CommandParameter="{x:Static dialogs:ButtonResult.OK}" />
+            <Button Content="{DynamicResource Dialog.Cancel}" Command="{Binding CloseCommand}" CommandParameter="{x:Static dialogs:ButtonResult.Cancel}" />
+            <Button Content="{DynamicResource Dialog.Yes}" Command="{Binding CloseCommand}" CommandParameter="{x:Static dialogs:ButtonResult.Yes}" />
+            <Button Content="{DynamicResource Dialog.No}" Command="{Binding CloseCommand}" CommandParameter="{x:Static dialogs:ButtonResult.No}" />
+            <Button Content="{DynamicResource Dialog.Abort}" Command="{Binding CloseCommand}" CommandParameter="{x:Static dialogs:ButtonResult.Abort}" />
+            <Button Content="{DynamicResource Dialog.Retry}" Command="{Binding CloseCommand}" CommandParameter="{x:Static dialogs:ButtonResult.Retry}" />
+            <Button Content="{DynamicResource Dialog.Ignore}" Command="{Binding CloseCommand}" CommandParameter="{x:Static dialogs:ButtonResult.Ignore}" />
+            <Button Content="{DynamicResource Dialog.CloseButtonOnly}" AutomationProperties.Name="{DynamicResource Dialog.CloseButtonOnly}" AutomationProperties.AutomationId="CloseButtonOnly"
+                    Command="{Binding CloseButtonOnlyCommand}" />
+            <Button Content="{DynamicResource Dialog.CloseFromHost}" AutomationProperties.Name="{DynamicResource Dialog.CloseFromHost}" AutomationProperties.AutomationId="CloseFromHost"
+                    Click="CloseFromHost" />
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

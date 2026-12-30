@@ -1,0 +1,367 @@
+<Window x:Class="RJi.Mvvm.Wpf.Demo.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:rji="http://rji.mvvm.wpf/xaml"
+        Title="{DynamicResource App.Title}"
+        Width="1100"
+        Height="780"
+        MinWidth="820"
+        MinHeight="620"
+        FontFamily="Microsoft YaHei"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style x:Key="NavButton"
+               TargetType="Button">
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Margin" Value="0,3" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="#333" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border"
+                                Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}"
+                                BorderThickness="0"
+                                CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#E3F2FD" />
+                                <Setter Property="Foreground" Value="#1565C0" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#BBDEFB" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="#AAA" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ActionButton"
+               TargetType="Button">
+            <Setter Property="Padding" Value="9,4" />
+            <Setter Property="Margin" Value="0,3,6,3" />
+        </Style>
+
+        <Style x:Key="NavArrowButton"
+               TargetType="Button">
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="#555" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border"
+                                Background="{TemplateBinding Background}"
+                                BorderThickness="0"
+                                CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#E3F2FD" />
+                                <Setter Property="Foreground" Value="#1565C0" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#BBDEFB" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="#CCC" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="208" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0"
+                Background="#FAFBFC"
+                BorderBrush="#E0E0E0"
+                BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0"
+                        Padding="16,14"
+                        Background="#1565C0">
+                    <TextBlock FontSize="18"
+                               FontWeight="Bold"
+                               Foreground="White"
+                               Text="{DynamicResource App.Heading}" />
+                </Border>
+
+                <ScrollViewer Grid.Row="1"
+                              Padding="10,8,10,10"
+                              BorderThickness="0"
+                              VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+
+                        <Button Content="{DynamicResource Nav.Dashboard}" AutomationProperties.AutomationId="EquipmentDashboard"
+                                Style="{StaticResource NavButton}" Command="{Binding NavigateToPageCommand}" CommandParameter="Equipment.Dashboard" />
+                        <Button Content="{DynamicResource Nav.Registration}" AutomationProperties.AutomationId="ApiRegistration"
+                                Style="{StaticResource NavButton}" Command="{Binding NavigateToPageCommand}" CommandParameter="Equipment.Registration" />
+                        <Button Content="{DynamicResource Nav.Dialogs}" AutomationProperties.AutomationId="ApiDialogs"
+                                Style="{StaticResource NavButton}" Command="{Binding NavigateToPageCommand}" CommandParameter="Equipment.Dialogs" />
+                        <Button Content="{DynamicResource Nav.Messaging}"
+                                Style="{StaticResource NavButton}" Command="{Binding NavigateToPageCommand}" CommandParameter="Views.ThreadMessagingView" />
+                        <Button Content="{DynamicResource Nav.Collection}" AutomationProperties.AutomationId="ShowCollectionZones"
+                                Style="{StaticResource NavButton}" Command="{Binding NavigateToPageCommand}" CommandParameter="Views.ViewZonesDemo" />
+                        <Button Content="{DynamicResource Nav.Composite}"
+                                Style="{StaticResource NavButton}" Command="{Binding NavigateToPageCommand}" CommandParameter="Views.CompositeCommands" />
+                        <Expander Header="{DynamicResource Nav.Policies}" Margin="8,4,0,4">
+                            <StackPanel Margin="5,0,0,0">
+                                <Button Content="{DynamicResource Nav.ConfirmLeave}"
+                                        Style="{StaticResource NavButton}" Command="{Binding NavigateToPageCommand}" CommandParameter="Views.LeaveConfirmationView" />
+                                <Button Content="{DynamicResource Nav.Lifecycle}"
+                                        Style="{StaticResource NavButton}" Command="{Binding NavigateToPageCommand}" CommandParameter="Views.NavigationLifecycleView" />
+                                <Button Content="{DynamicResource Nav.Reuse}"
+                                        Style="{StaticResource NavButton}" Command="{Binding NavigateToPageCommand}" CommandParameter="Views.ViewReuseView" />
+                                <Button Content="{DynamicResource Nav.Journal}"
+                                        Style="{StaticResource NavButton}" Command="{Binding NavigateToPageCommand}" CommandParameter="Views.NavigationHistoryView" />
+                            </StackPanel>
+                        </Expander>
+                        <Expander Header="{DynamicResource Nav.Hosts}" Margin="8,4,0,4">
+                            <StackPanel Margin="5,0,0,0">
+                                <Button Content="{DynamicResource Nav.Handy}"
+                                        Style="{StaticResource NavButton}" Command="{Binding NavigateToPageCommand}" CommandParameter="Views.HandyHostsDemo" />
+                                <Button Content="{DynamicResource Nav.Material}"
+                                        Style="{StaticResource NavButton}" Command="{Binding NavigateToPageCommand}" CommandParameter="Views.MaterialHostsDemo" />
+                                <Button Content="{DynamicResource DialogStyles.Handy.Title}" AutomationProperties.AutomationId="HandyDialogStyle"
+                                        Style="{StaticResource NavButton}" Command="{Binding NavigateToPageCommand}" CommandParameter="Views.HandyDialogStyle" />
+                                <Button Content="{DynamicResource DialogStyles.Material.Title}" AutomationProperties.AutomationId="MaterialDialogStyle"
+                                        Style="{StaticResource NavButton}" Command="{Binding NavigateToPageCommand}" CommandParameter="Views.MaterialDialogStyle" />
+                            </StackPanel>
+                        </Expander>
+                        <Border Height="1"
+                                Margin="0,10"
+                                Background="#E8E8E8" />
+
+                        <TextBlock Margin="0,0,0,6"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Foreground="#999"
+                                   Text="{DynamicResource Nav.History}" />
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0"
+                                    AutomationProperties.Name="{DynamicResource Nav.Back}"
+                                    Command="{Binding GoBackCommand}"
+                                    IsEnabled="{Binding CanGoBack}"
+                                    Style="{StaticResource NavArrowButton}">
+                                <StackPanel HorizontalAlignment="Center"
+                                            Orientation="Horizontal">
+                                    <TextBlock Margin="0,0,4,0"
+                                               FontSize="12"
+                                               Text="◀" />
+                                    <TextBlock Text="{DynamicResource Nav.Back}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="2"
+                                    AutomationProperties.Name="{DynamicResource Nav.Forward}"
+                                    Command="{Binding GoForwardCommand}"
+                                    IsEnabled="{Binding CanGoForward}"
+                                    Style="{StaticResource NavArrowButton}">
+                                <StackPanel HorizontalAlignment="Center"
+                                            Orientation="Horizontal">
+                                    <TextBlock Text="{DynamicResource Nav.Forward}" />
+                                    <TextBlock Margin="4,0,0,0"
+                                               FontSize="12"
+                                               Text="▶" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <Button Command="{Binding ClearHistoryCommand}"
+                                Style="{StaticResource NavButton}"
+                                HorizontalContentAlignment="Center">
+                            <TextBlock Text="{DynamicResource Nav.ClearHistory}" />
+                        </Button>
+
+                        <Border Margin="0,8"
+                                Padding="10"
+                                Background="White"
+                                BorderBrush="#E0E0E0"
+                                BorderThickness="1"
+                                CornerRadius="8">
+                            <StackPanel>
+                                <TextBlock FontSize="11"
+                                           FontWeight="Bold"
+                                           Foreground="#666"
+                                           Text="{DynamicResource Nav.Status}" />
+                                <TextBlock Margin="0,6,0,0"
+                                           FontSize="12"
+                                           TextWrapping="Wrap">
+                                    <Run FontWeight="SemiBold"
+                                         Foreground="#888"
+                                         Text="{DynamicResource Nav.CurrentEntry}" />
+                                    <Run Foreground="#333"
+                                         Text="{Binding CurrentPageInfo}" />
+                                </TextBlock>
+                                <WrapPanel Margin="0,4,0,0">
+                                    <TextBlock FontSize="12"
+                                               Foreground="#888">
+                                        <Run FontWeight="SemiBold"
+                                             Text="{DynamicResource Nav.BackLabel}" />
+                                        <Run Foreground="#333"
+                                             Text="{Binding CanGoBack}" />
+                                    </TextBlock>
+                                    <TextBlock Margin="10,0,0,0"
+                                               FontSize="12"
+                                               Foreground="#888">
+                                        <Run FontWeight="SemiBold"
+                                             Text="{DynamicResource Nav.ForwardLabel}" />
+                                        <Run Foreground="#333"
+                                             Text="{Binding CanGoForward}" />
+                                    </TextBlock>
+                                </WrapPanel>
+                                <TextBlock Margin="0,6,0,0"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"
+                                           Foreground="#888"
+                                           Text="{DynamicResource Nav.Path}" />
+                                <TextBlock Margin="0,2,0,0"
+                                           FontSize="11"
+                                           Foreground="#555"
+                                           Text="{Binding HistoryStackDisplay}"
+                                           TextWrapping="Wrap" />
+                                <TextBlock Margin="0,6,0,0"
+                                           FontSize="11"
+                                           Foreground="#888"
+                                           Text="{Binding LocatorInfo}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1" Background="#F5F7FA">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" MinHeight="170" />
+                <RowDefinition Height="8" />
+                <RowDefinition x:Name="LogRow" Height="184" MinHeight="105" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Margin="12,8">
+                <DockPanel Margin="0,0,0,3">
+                    <ComboBox x:Name="LanguagePicker" DockPanel.Dock="Right" MinWidth="110"
+                              HorizontalAlignment="Right" SelectedValuePath="Tag"
+                              AutomationProperties.AutomationId="LanguagePicker"
+                              AutomationProperties.Name="{DynamicResource App.Language}"
+                              SelectionChanged="OnLanguageSelected">
+                        <ComboBoxItem Tag="zh" Content="{DynamicResource App.LanguageChinese}" />
+                        <ComboBoxItem Tag="en" Content="{DynamicResource App.LanguageEnglish}" />
+                    </ComboBox>
+                    <TextBlock Text="{DynamicResource App.Language}" VerticalAlignment="Center"
+                               HorizontalAlignment="Right" Margin="0,0,8,0" />
+                </DockPanel>
+                <Expander Header="{DynamicResource Scenario.Shortcuts}">
+                    <ScrollViewer MaxHeight="130" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <WrapPanel>
+                                <ComboBox x:Name="NavigationFailure"
+                                          Margin="0,3,6,3" MinWidth="158" SelectedIndex="0" SelectedValuePath="Tag"
+                                          AutomationProperties.Name="{DynamicResource Scenario.Navigation}">
+                                    <ComboBoxItem Tag="missingView" Content="{DynamicResource Scenario.missingView}" />
+                                    <ComboBoxItem Tag="missingViewWithoutCallback" Content="{DynamicResource Scenario.missingViewWithoutCallback}" />
+                                    <ComboBoxItem Tag="missingZone" Content="{DynamicResource Scenario.missingZone}" />
+                                    <ComboBoxItem Tag="badArgument" Content="{DynamicResource Scenario.badArgument}" />
+                                    <ComboBoxItem Tag="badParameter" Content="{DynamicResource Scenario.badParameter}" />
+                                </ComboBox>
+                                <Button Content="{DynamicResource Scenario.RunNavigation}" Style="{StaticResource ActionButton}"
+                                        Command="{Binding RunNavigationFailureCommand}"
+                                        CommandParameter="{Binding SelectedValue, ElementName=NavigationFailure}" />
+                            </WrapPanel>
+
+                        </StackPanel>
+                    </ScrollViewer>
+                </Expander>
+            </StackPanel>
+
+            <Grid Grid.Row="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ContentControl HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                rji:ViewZone.Name="MainContentZone" />
+                <Expander Grid.Row="1" Margin="12,2,12,6" Header="{DynamicResource Log.Observation}">
+                    <ScrollViewer MaxHeight="100" VerticalScrollBarVisibility="Auto"
+                                  AutomationProperties.AutomationId="ObservationCard">
+                        <TextBlock Text="{Binding Observation}" TextWrapping="Wrap" FontSize="13"
+                                   LineHeight="19" Padding="8,3" />
+                    </ScrollViewer>
+                </Expander>
+            </Grid>
+
+            <GridSplitter Grid.Row="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                          Background="#CAD4E0" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
+                          AutomationProperties.AutomationId="LogSplitter"
+                          AutomationProperties.Name="{DynamicResource Log.ResetHeight}"
+                          ToolTip="{DynamicResource Log.ResetHeight}" MouseDoubleClick="ResetLogHeight" />
+
+            <DockPanel Grid.Row="3" Margin="12,3,12,8">
+                <DockPanel DockPanel.Dock="Top">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Content="{DynamicResource Log.Copy}" Style="{StaticResource ActionButton}"
+                                AutomationProperties.AutomationId="CopyLog" AutomationProperties.Name="{DynamicResource Log.Copy}"
+                                Command="{Binding CopyResultsCommand}" />
+                        <Button Content="{DynamicResource Log.Clear}" Style="{StaticResource ActionButton}"
+                                AutomationProperties.AutomationId="ClearLog" AutomationProperties.Name="{DynamicResource Log.Clear}"
+                                Command="{Binding ClearResultsCommand}" />
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource Log.Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <ListBox ItemsSource="{Binding Results}" AutomationProperties.Name="{DynamicResource Log.Title}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         VirtualizingPanel.ScrollUnit="Pixel"
+                         HorizontalContentAlignment="Stretch" BorderThickness="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="13"
+                                       LineHeight="19" Margin="5,2" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Grid>
+    </Grid>
+</Window>

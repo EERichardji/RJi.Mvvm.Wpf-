@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFrameworks>net48;net8.0-windows</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>RJi.Mvvm.Wpf.Demo</RootNamespace>
+    <AssemblyName>RJi.Mvvm.Wpf.Demo</AssemblyName>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="HandyControl" Version="3.5.1" />
+    <PackageReference Include="MaterialDesignThemes" Version="5.4.0" />
+    <PackageReference Include="MaterialDesignColors" Version="5.4.0" />
+    <PackageReference Include="RJi.Mvvm.Wpf" Version="4.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Register the singleton sample after the scoped sample to preserve default IMyService resolution and enumeration order. -->
+    <Compile Remove="Services\MyService.cs" />
+    <Compile Include="Services\MyService.cs" />
+  </ItemGroup>
+</Project>

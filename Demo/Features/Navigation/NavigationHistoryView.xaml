@@ -1,0 +1,8 @@
+<UserControl x:Class="RJi.Mvvm.Wpf.Demo.Features.Navigation.NavigationHistoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Margin="18,12">
+        <TextBlock Style="{StaticResource ScenarioHeading}" Text="{DynamicResource Nav.Journal}" />
+        <TextBlock Style="{StaticResource ScenarioIntro}" Text="{DynamicResource Navigation.HistoryIntro}" />
+    </StackPanel>
+</UserControl>

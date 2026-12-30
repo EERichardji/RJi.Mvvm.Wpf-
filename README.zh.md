@@ -50,3 +50,5 @@
 [完整文档 (English)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/README.en.md) | [完整文档 (中文)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/README.zh.md)
 
 三方主题宿主示例：[HandyControl (EN)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.handlycontrol.en.md) / [HandyControl (中文)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.handlycontrol.zh.md) · [MaterialDesignThemes (EN)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.materialdesign.en.md) / [MaterialDesignThemes (中文)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.materialdesign.zh.md)
+
+演示程序（引用公开 NuGet 包 `RJi.Mvvm.Wpf` 4.0.0）：[Demo/](Demo/)

@@ -1,0 +1,27 @@
+<UserControl x:Class="RJi.Mvvm.Wpf.Demo.Features.ViewZones.EquipmentDetailView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Margin="10,8">
+        <TextBlock Text="{Binding Device}" FontSize="17" FontWeight="SemiBold" />
+        <TextBlock Text="{DynamicResource Dashboard.Note}" Margin="0,4,0,2" />
+        <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}"
+                 AutomationProperties.Name="{DynamicResource Dashboard.Note}" />
+        <WrapPanel Margin="0,6,0,0">
+            <WrapPanel.Style>
+                <Style TargetType="WrapPanel">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsDetail}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </WrapPanel.Style>
+            <CheckBox Content="{DynamicResource Dashboard.PreventSwitch}" IsChecked="{Binding PreventSwitch}"
+                      AutomationProperties.AutomationId="DashboardPreventSwitch" Margin="0,0,12,4" />
+            <CheckBox Content="{DynamicResource Dashboard.RetainView}" IsChecked="{Binding RetainOnExit}"
+                      ToolTip="{DynamicResource Dashboard.RetainHelp}"
+                      AutomationProperties.AutomationId="DashboardRetainView" Margin="0,0,0,4" />
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

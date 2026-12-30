@@ -50,3 +50,5 @@ When upgrading from 2.2.0:
 [Full Documentation (English)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/README.en.md) | [完整文档 (中文)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/README.zh.md)
 
 Theme host examples: [HandyControl (EN)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.handlycontrol.en.md) / [HandyControl (中文)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.handlycontrol.zh.md) · [MaterialDesignThemes (EN)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.materialdesign.en.md) / [MaterialDesignThemes (中文)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.materialdesign.zh.md)
+
+Demo application (references the public NuGet package `RJi.Mvvm.Wpf` 4.0.0): [Demo/](Demo/)

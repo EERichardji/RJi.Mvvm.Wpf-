@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style x:Key="ScenarioHeading" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="21" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="#172B43" />
+    </Style>
+    <Style x:Key="ScenarioIntro" TargetType="TextBlock">
+        <Setter Property="Margin" Value="0,5,0,12" />
+        <Setter Property="Foreground" Value="#42566C" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="ScenarioButton" TargetType="Button">
+        <Setter Property="Margin" Value="0,0,6,6" />
+        <Setter Property="Padding" Value="9,4" />
+    </Style>
+</ResourceDictionary>

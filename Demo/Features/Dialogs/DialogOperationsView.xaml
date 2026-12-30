@@ -1,0 +1,43 @@
+<UserControl x:Class="RJi.Mvvm.Wpf.Demo.Features.Dialogs.DialogOperationsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="18,12">
+            <TextBlock Style="{StaticResource ScenarioHeading}" Text="{DynamicResource Nav.Dialogs}" />
+            <TextBlock Style="{StaticResource ScenarioIntro}" Text="{DynamicResource Dialog.ShowcaseIntro}" />
+            <WrapPanel Margin="0,0,0,10">
+                <Button Style="{StaticResource ScenarioButton}" Content="{DynamicResource Dialog.Modal}" Command="{Binding ShowDefaultDialogCommand}" />
+                <Button Style="{StaticResource ScenarioButton}" Content="{DynamicResource Dialog.Modeless}" Command="{Binding ShowModelessDialogCommand}" />
+                <Button Style="{StaticResource ScenarioButton}" Content="{DynamicResource Dialog.Custom}" Command="{Binding ShowCustomDialogCommand}" />
+                <Button Style="{StaticResource ScenarioButton}" Content="{DynamicResource Dialog.ModelessAsync}"
+                        AutomationProperties.AutomationId="ShowDeviceDialogAsync" Command="{Binding ShowAsyncDialogCommand}" />
+                <Button Style="{StaticResource ScenarioButton}" Content="{DynamicResource Dialog.ModalAsync}" Command="{Binding ShowModalAsyncDialogCommand}" />
+            </WrapPanel>
+            <GroupBox Header="{DynamicResource Dialog.Outcome}">
+                <DockPanel Margin="8">
+                    <Button DockPanel.Dock="Right" Content="{DynamicResource Dialog.ClearOutcome}" Margin="8,0,0,0"
+                            AutomationProperties.AutomationId="ClearDemoDialogResult" Command="{Binding ClearDialogFeedbackCommand}" />
+                    <TextBlock Text="{Binding DialogFeedback}" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="DeviceDialogFeedback" />
+                </DockPanel>
+            </GroupBox>
+            <Expander Header="{DynamicResource Scenario.Dialog}" Margin="0,10,0,0">
+                <WrapPanel>
+                    <ComboBox x:Name="DialogScenario" Margin="0,3,8,3" MinWidth="158" SelectedIndex="0" SelectedValuePath="Tag">
+                        <ComboBoxItem Tag="veto" Content="{DynamicResource Scenario.veto}" />
+                        <ComboBoxItem Tag="generatedWindow" Content="{DynamicResource Dialog.GeneratedWindow}" />
+                        <ComboBoxItem Tag="callbackMissingView" Content="{DynamicResource Scenario.callbackMissingView}" />
+                        <ComboBoxItem Tag="missingView" Content="{DynamicResource Scenario.DialogMissingView}" />
+                        <ComboBoxItem Tag="missingWindow" Content="{DynamicResource Scenario.missingWindow}" />
+                        <ComboBoxItem Tag="plainContext" Content="{DynamicResource Scenario.plainContext}" />
+                        <ComboBoxItem Tag="failOpening" Content="{DynamicResource Scenario.failOpening}" />
+                        <ComboBoxItem Tag="failConfirmation" Content="{DynamicResource Scenario.failConfirmation}" />
+                        <ComboBoxItem Tag="failClosed" Content="{DynamicResource Scenario.failClosed}" />
+                    </ComboBox>
+                    <Button Style="{StaticResource ScenarioButton}" Content="{DynamicResource Scenario.RunDialog}"
+                            Command="{Binding RunDialogScenarioCommand}" CommandParameter="{Binding SelectedValue, ElementName=DialogScenario}" />
+                </WrapPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

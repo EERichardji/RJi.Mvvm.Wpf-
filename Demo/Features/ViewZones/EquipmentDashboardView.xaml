@@ -1,0 +1,50 @@
+<UserControl x:Class="RJi.Mvvm.Wpf.Demo.Features.ViewZones.EquipmentDashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rji="http://rji.mvvm.wpf/xaml"
+             Loaded="OnLoaded">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="18,12">
+            <TextBlock Style="{StaticResource ScenarioHeading}" Text="{DynamicResource Nav.Dashboard}" />
+            <TextBlock Style="{StaticResource ScenarioIntro}" Text="{DynamicResource Dashboard.Intro}" />
+            <DockPanel Margin="0,0,0,10">
+                <WrapPanel DockPanel.Dock="Right">
+                    <Button Content="{DynamicResource Dashboard.Load}" Style="{StaticResource ScenarioButton}"
+                            AutomationProperties.AutomationId="LoadDashboardDevices" Command="{Binding LoadDevicesCommand}" />
+                    <Button Content="{DynamicResource Dashboard.Clear}" Style="{StaticResource ScenarioButton}"
+                            ToolTip="{DynamicResource Dashboard.ClearHelp}"
+                            AutomationProperties.AutomationId="ClearDashboardDevices" Command="{Binding ClearDevicesCommand}" />
+                </WrapPanel>
+                <TextBlock Text="{Binding DeviceSummary}" VerticalAlignment="Center" FontWeight="SemiBold" />
+            </DockPanel>
+            <TextBlock Text="{Binding ResetFeedback}" TextWrapping="Wrap" Foreground="#9A3412"
+                       AutomationProperties.AutomationId="DashboardResetFeedback" />
+            <ItemsControl x:Name="DeviceGrid" rji:ViewZone.Name="Dashboard.Devices"
+                          AutomationProperties.AutomationId="DashboardDevices">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="5" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <GroupBox Header="{DynamicResource Dashboard.Details}" Margin="0,0,8,0">
+                    <ContentControl rji:ViewZone.Name="Dashboard.Detail" MinHeight="98" />
+                </GroupBox>
+                <GroupBox Grid.Column="1" Header="{DynamicResource Dashboard.Tabs}">
+                    <TabControl rji:ViewZone.Name="Dashboard.Tabs" MinHeight="98">
+                        <TabControl.ItemContainerStyle>
+                            <Style TargetType="TabItem">
+                                <Setter Property="Header" Value="{Binding Content.DataContext.Device, RelativeSource={RelativeSource Self}}" />
+                            </Style>
+                        </TabControl.ItemContainerStyle>
+                    </TabControl>
+                </GroupBox>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

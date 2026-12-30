@@ -1,0 +1,82 @@
+<UserControl x:Class="RJi.Mvvm.Wpf.Demo.Features.ViewZones.ViewZonesDemoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:RJi.Mvvm.Wpf.Demo.Features.HostAdapters"
+             xmlns:rji="http://rji.mvvm.wpf/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <DockPanel Margin="12,6" MinHeight="290">
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                <ComboBox Width="136" SelectedValuePath="Tag" SelectedValue="{Binding SelectedZone}"
+                          AutomationProperties.AutomationId="CollectionZonePicker" AutomationProperties.Name="{DynamicResource View.ZonePicker}">
+                    <ComboBoxItem Tag="Demo.ContentZone">ContentControl</ComboBoxItem>
+                    <ComboBoxItem Tag="Demo.TabZone">TabControl</ComboBoxItem>
+                    <ComboBoxItem Tag="Demo.ItemsZone">ItemsControl</ComboBoxItem>
+                    <ComboBoxItem Tag="Demo.ListZone">ListBox</ComboBoxItem>
+                    <ComboBoxItem Tag="Demo.SelectionZone" Content="{DynamicResource View.SelectingList}" />
+                </ComboBox>
+                <Button Content="{DynamicResource View.NavigateA}" AutomationProperties.AutomationId="NavigateDeviceA" AutomationProperties.Name="{DynamicResource View.NavigateA}" Margin="6,0,0,0"
+                        Command="{Binding NavigateToDeviceCommand}" CommandParameter="A" />
+                <Button Content="{DynamicResource View.NavigateB}" AutomationProperties.AutomationId="NavigateDeviceB" AutomationProperties.Name="{DynamicResource View.NavigateB}" Margin="6,0,0,0"
+                        Command="{Binding NavigateToDeviceCommand}" CommandParameter="B" />
+                <Button Content="{DynamicResource View.AddC}" AutomationProperties.AutomationId="AddZoneDevice" AutomationProperties.Name="{DynamicResource View.AddC}" Margin="6,0,0,0"
+                        Command="{Binding AddDeviceCommand}" />
+                <Button Content="{DynamicResource View.RemoveC}" AutomationProperties.AutomationId="RemoveZoneDevice" AutomationProperties.Name="{DynamicResource View.RemoveC}" Margin="6,0,0,0"
+                        Command="{Binding RemoveDeviceCommand}" />
+                <Button Content="{DynamicResource Zone.ClearSelected}" Margin="6,0,0,0"
+                        AutomationProperties.AutomationId="ClearSelectedViewZone" Command="{Binding ClearSelectedZoneCommand}" />
+                <Button Content="{DynamicResource View.RefreshActive}" AutomationProperties.AutomationId="RefreshActiveDevices" AutomationProperties.Name="{DynamicResource View.RefreshActive}" Margin="6,0,0,0"
+                        Command="{Binding RefreshActiveDevices}" />
+                <Button Content="{DynamicResource View.ToggleSite}" Margin="6,0,0,0"
+                        Command="{Binding ToggleContentZoneContextCommand}" />
+                <Button Content="{DynamicResource View.MissingDevice}" AutomationProperties.AutomationId="NavigateMissingDevice" AutomationProperties.Name="{DynamicResource View.MissingDevice}" Margin="6,0,0,0"
+                        Command="{Binding NavigateToMissingViewCommand}" />
+            </WrapPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{Binding ClearFeedback}" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="ViewZoneClearFeedback" />
+
+            <GroupBox DockPanel.Dock="Right" Header="{DynamicResource View.Members}" Width="164" Margin="6,0,0,0">
+                <DockPanel>
+                    <TextBox DockPanel.Dock="Bottom" Text="{Binding SharedDeviceContext, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.AutomationId="ZoneContextEditor" AutomationProperties.Name="{DynamicResource View.SharedEditor}" ToolTip="{DynamicResource View.SharedEditor}" />
+                    <ListBox ItemsSource="{Binding Members}" AutomationProperties.AutomationId="BoundZoneMembers" AutomationProperties.Name="{DynamicResource View.Members}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding ViewKey}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </GroupBox>
+
+            <UniformGrid Columns="3">
+                <GroupBox Header="ContentControl" Margin="0,0,6,0">
+                    <ContentControl rji:ViewZone.Name="Demo.ContentZone"
+                                    rji:ViewZone.InitialView="Device/Default"
+                                    rji:ViewZone.Context="{Binding SharedDeviceContext}" />
+                </GroupBox>
+                <GroupBox Header="{DynamicResource View.TabsSelect}" Margin="0,0,6,0">
+                    <TabControl rji:ViewZone.Name="Demo.TabZone"
+                                AutomationProperties.AutomationId="CollectionTabs" AutomationProperties.Name="{DynamicResource View.TabsSelect}">
+                        <TabControl.ItemContainerStyle>
+                            <Style TargetType="TabItem">
+                                <Setter Property="Header"
+                                        Value="{Binding Content.DataContext.DeviceName, RelativeSource={RelativeSource Self}}" />
+                            </Style>
+                        </TabControl.ItemContainerStyle>
+                    </TabControl>
+                </GroupBox>
+                <GroupBox Header="{DynamicResource View.ItemsActive}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl rji:ViewZone.Name="Demo.ItemsZone" />
+                    </ScrollViewer>
+                </GroupBox>
+                <GroupBox Header="{DynamicResource View.AllActiveList}" Margin="0,8,6,0">
+                    <ListBox rji:ViewZone.Name="Demo.ListZone" />
+                </GroupBox>
+                <GroupBox Header="{DynamicResource View.SelectingList}" Margin="0,8,6,0">
+                    <views:DemoSingleSelectionList rji:ViewZone.Name="Demo.SelectionZone" SelectionMode="Single" />
+                </GroupBox>
+            </UniformGrid>
+        </DockPanel>
+    </ScrollViewer>
+</UserControl>
