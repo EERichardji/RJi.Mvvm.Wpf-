@@ -18,6 +18,10 @@ The primary use case is **industrial automation (工控) development**. Each nam
 
 Dialog window style examples: [HandyControl (EN)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.handlycontrol.dialog.en.md) / [HandyControl (中文)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.handlycontrol.dialog.zh.md) · [MaterialDesignThemes (EN)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.materialdesign.dialog.en.md) / [MaterialDesignThemes (中文)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.materialdesign.dialog.zh.md)
 
+## 4.0.1
+
+4.0.1 tightens `NavigationHistoryEntry` into a read-only output model: its constructors are now internal and `Timestamp` is immutable. Entries are created by the navigation engine and read from `Journal.BackStack` / `CurrentEntry`. The Demo now references the published NuGet package and aligns namespaces with folders. See the [full changelog](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/CHANGELOG.md).
+
 ## 4.0.0
 
 4.0.0 is a breaking upgrade from 3.0.0: navigation moves to named view zones with per-view DI scopes, membership APIs, ordered parameters, and refreshed dialog results.

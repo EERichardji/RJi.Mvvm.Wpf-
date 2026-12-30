@@ -20,6 +20,10 @@
 
 对话框窗口样式示例：[HandyControl (EN)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.handlycontrol.dialog.en.md) / [HandyControl (中文)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.handlycontrol.dialog.zh.md) · [MaterialDesignThemes (EN)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.materialdesign.dialog.en.md) / [MaterialDesignThemes (中文)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.materialdesign.dialog.zh.md)
 
+## 4.0.1
+
+4.0.1 将 `NavigationHistoryEntry` 收紧为只读输出模型：构造函数改为 internal，`Timestamp` 构造后不可变。条目由导航引擎创建，通过 `Journal.BackStack` / `CurrentEntry` 读取。Demo 改为引用已发布的 NuGet 包并对齐命名空间与文件夹结构。详见[完整升级说明](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/CHANGELOG.md)。
+
 ## 4.0.0
 
 4.0.0 是相对 3.0.0 的破坏性升级：导航迁移到命名区域与按视图隔离的 DI 作用域，新增成员 API、有序参数，并刷新了对话框结果。

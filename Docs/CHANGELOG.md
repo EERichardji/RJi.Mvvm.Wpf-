@@ -2,6 +2,30 @@
 
 本文件记录 `RJi.Mvvm.Wpf` 各版本的可观察变化，格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [4.0.1] — 2026-12-30
+
+> 4.0.0 发布后的 API 收口与配套示例、文档更新。运行时导航、区域成员、对话框与参数行为未发生变化；源码级破坏性改动仅涉及此前无法用于写入历史的 `NavigationHistoryEntry` 公开构造。
+
+### 变更（破坏性）
+
+- `NavigationHistoryEntry` 收紧为只读输出模型：两个构造函数由 `public` 改为 `internal`，`Timestamp` 由 `{ get; internal set; }` 改为纯 `{ get; }`。条目仍由导航引擎在成功导航时创建，经 `INavigationHistory.BackStack` 与 `INavigationHistory.CurrentEntry` 读取；`ViewZoneName`、`ViewKey`、`Parameters`、`Timestamp` 四个成员以及参数只读快照语义不变。4.0.0 中 `INavigationHistory` 未提供公开写入通道，公开构造无法把条目加入历史或传给任何公开 API，因此正常业务代码不受影响；若存在自行 `new NavigationHistoryEntry(...)` 的源码，需改为从 `Journal` 读取。
+
+### 文档
+
+- 中英文手册删除 `NavigationHistoryEntry` 的构造重载表与 `new NavigationHistoryEntry(...)` 示例，改为说明条目的只读来源、成员语义与不可变时间戳，保留 `LimitNavigationHistory(100)` 容量设置与遍历 `Journal.BackStack` 的示例。
+- 修正 `NavigationHistoryEntry` 与 `Timestamp` 的 XML 注释，移除「时间戳可在之后修正」等与实现不符的描述。
+- GitHub 文档仓库 `EERichardji/RJi.Mvvm.Wpf-` 新增 `Demo/` 目录，并在根 `README.md`、`README.zh.md` 加入 Demo 入口；`.gitignore` 补充 Rider、WorkBuddy 等 IDE 与 AI 本地配置忽略规则。
+
+### 示例
+
+- Demo 移除对库项目与源生成器的 `ProjectReference`，改为引用公开 NuGet 包 `RJi.Mvvm.Wpf` 4.0.0，可作为独立项目编译运行。
+- Demo 全部命名空间与 `Features/*` 文件夹结构对齐（`x:Class`、`clr-namespace` 与 `using` 同步）；为 8 处无键 `[NavigationTarget]` / `[DialogTarget]` / `[DialogWindow]` 补齐显式 `Key="Views.Xxx"`，保持全部默认视图键、导航参数与行为不变。
+- Demo 随 GitHub 文档仓库以 `Demo/` 子目录发布，其 README 说明独立运行路径与 NuGet 依赖。
+
+### 测试
+
+- `ParameterTests` 改用反射调用 `NavigationHistoryEntry` 的内部构造，延续测试项目对内部契约的既有验证方式，未引入 `InternalsVisibleTo`。编译 0 警告 0 错误，157 项测试全部通过。
+
 ## [4.0.0] — 2026-12-30
 
 > 从 3.0.0 升级。本节以已发布的 3.0.0（源码标签 `v3.0.0`）为基线，描述 4.0.0 的最终公开 API 与行为差异。中英文手册已同步。
