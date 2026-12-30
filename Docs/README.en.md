@@ -1645,14 +1645,16 @@ var vm = VmLocator.Instance.HomeViewModel;
 # 4. Important Notes
 
 ## View scopes and resource cleanup
-- Each view has a DI scope. Replacing a member, removing it, or unloading the zone releases the scope and disposes the ViewModel if it implements `IDisposable` or `IAsyncDisposable`.
+The framework creates a separate DI scope for each view member (and each dialog) and resolves the View and ViewModel from that scope. When the member is replaced, removed, its zone unloads, or creation fails, the framework releases the scope; Microsoft DI then automatically calls `Dispose` / `DisposeAsync` on the services it created that implement `IDisposable` or `IAsyncDisposable`. Implement `IDisposable` (or `IAsyncDisposable`) on the ViewModel when cleanup is needed — there is no need to call `Dispose` manually.
 
 ```csharp
 public class MyViewModel : ObservableObject, INavigationLifecycle, IDisposable
 {
-    public void Dispose() => WeakReferenceMessenger.Default.UnregisterAll(this);
+    public void Dispose() => WeakReferenceMessenger.Default.UnregisterAll(this);  // called automatically by DI when the scope is released
 }
 ```
+
+> This applies only to objects resolved from that scope: a singleton ViewModel is disposed with the root container, and when a View already has `DataContext` set, the framework does not resolve a ViewModel from the scope. Scope release runs asynchronously in the background and logs disposal failures to `Trace` rather than throwing to the navigation caller. When `KeepAlive` retains a departing member, its scope is retained with it.
 
 ## Messenger default token and restrictions
 The framework messenger uses a shared `MessengerToken` for the `Register<T>` / `Send<T>` extensions. **Do not mix** `WeakReferenceMessenger.Default` with the injected `IDispatcherMessenger`, or messages won't arrive.

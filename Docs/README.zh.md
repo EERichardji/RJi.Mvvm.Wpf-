@@ -1645,14 +1645,16 @@ var vm = VmLocator.Instance.HomeViewModel;
 # 四、重要说明
 
 ## 视图作用域与资源释放
-- 每个视图有独立 DI 作用域。替换、移除成员或卸载区域时释放作用域，并清理实现了 `IDisposable` 或 `IAsyncDisposable` 的 ViewModel。
+框架为每个视图成员（以及每个对话框）创建独立 DI 作用域，并通过该作用域解析 View 与 ViewModel。成员被替换、移除、区域卸载或创建失败时，框架释放这个作用域；Microsoft DI 在释放作用域时会自动调用它创建且实现了 `IDisposable` / `IAsyncDisposable` 的服务。因此有清理需求时，在 ViewModel 上实现 `IDisposable`（或 `IAsyncDisposable`）即可，无需手动调用 `Dispose`。
 
 ```csharp
 public class MyViewModel : ObservableObject, INavigationLifecycle, IDisposable
 {
-    public void Dispose() => WeakReferenceMessenger.Default.UnregisterAll(this);
+    public void Dispose() => WeakReferenceMessenger.Default.UnregisterAll(this);  // 作用域释放时由 DI 自动调用
 }
 ```
+
+> 只有由该作用域解析的对象适用：ViewModel 注册为单例时，由根容器释放时调用 `Dispose`；View 已预先设置 `DataContext` 时，框架不从作用域解析 ViewModel。作用域释放在后台异步执行，释放异常写入 `Trace` 而不抛给导航调用方；`KeepAlive` 保留离开的成员时，其作用域随成员一起保留。
 
 ## 信使默认 token 与混用限制
 框架信使内部使用统一 `MessengerToken`，`Register<T>` / `Send<T>` 扩展方法共用它。**不要混用** `WeakReferenceMessenger.Default` 与注入的 `IDispatcherMessenger`，否则消息收不到。

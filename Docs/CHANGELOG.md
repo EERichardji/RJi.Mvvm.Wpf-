@@ -21,6 +21,7 @@
 - 中英文手册「区域导航」开头新增 6 个导航策略接口的作用速览表；「实现生命周期与复用策略」的合并示例逐成员标注所属接口与作用，并在代码块外补齐 6 个接口未实现时的默认行为表。
 - 中英文手册「实现生命周期与关闭策略」同样补齐：`ConfirmVM` 示例补全 `IConfirmDialogClose` 并逐成员标注接口归属与调用时机，代码块外新增 3 个对话框接口未实现时的默认行为表。
 - 中英文手册「使用导航历史执行后退与前进」补充历史记录前提：普通 `NavigateTo` 仅在 `INavigationHistoryRecordingPolicy.RecordInHistory` 返回 `true` 时写入历史，并在示例代码中注释说明。
+- 中英文手册「视图作用域与资源释放」改写为 DI 作用域释放机制说明：由 Microsoft DI 自动调用其创建的可释放服务，并补充单例 ViewModel、预置 `DataContext`、异步后台释放异常写入 `Trace`、`KeepAlive` 保留作用域等边界。
 - GitHub 文档仓库 `EERichardji/RJi.Mvvm.Wpf-` 新增 `Demo/` 目录，并在根 `README.md`、`README.zh.md` 加入 Demo 入口；`.gitignore` 补充 Rider、WorkBuddy 等 IDE 与 AI 本地配置忽略规则。
 
 ### 示例
