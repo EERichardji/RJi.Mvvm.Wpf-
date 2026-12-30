@@ -964,7 +964,7 @@ The following convenience overloads come from `RJi.Mvvm.Wpf.Navigation.ViewZoneN
 | `void NavigateTo(string viewKey, INavigationParameters parameters)` | Parameters only |
 | `void NavigateTo(string viewKey, Action<INavigationResult> navigationCallback)` | Callback only |
 
-`CreateScope()` creates an independent manager. `AddView(key, createScope: true)` gives a member its own manager.
+`CreateScope()` creates an independent manager for a view subtree to select explicitly; `AddView(key, createScope: true)` automatically creates one for a member when adding it.
 
 ```csharp
 IViewZoneManager root = ServiceProvider.GetRequiredService<IViewZoneManager>();
@@ -973,11 +973,25 @@ IViewZoneManager root = ServiceProvider.GetRequiredService<IViewZoneManager>();
 IViewZone main = root.ViewZones["Main"];
 main.NavigationService.NavigateTo("Device.A");  // navigate within that zone only, convenience overload
 main.NavigationService.Journal.GoBack();  // that zone's own history
-// Give a parent-page member an independent manager; its same-named child zones stay isolated
-IViewZoneManager child = root.ViewZones["Tabs"].AddView("Device/1", createScope: true);
-child.SetInitialView("Details", "Views.Detail");  // convenience overload
-child.ViewZones["Details"].NavigationService.NavigateTo("Views.Detail?id=1");  // zone navigation convenience overload
-IViewZone details = child.ViewZones["Details"];  // visible only in this scope
+```
+
+**Creating a scope explicitly**: `CreateScope()` returns a manager with its own `ViewZones`. Assign it to a view subtree (in XAML via `rji:ViewZone.Manager`, in code via `ViewZone.SetManager`); named zones inside that subtree then belong to this manager and may share names with zones in the root manager.
+
+```csharp
+IViewZoneManager custom = root.CreateScope();  // independent manager with its own ViewZones
+ViewZone.SetManager(host, custom);  // XAML equivalent: rji:ViewZone.Manager="{Binding CustomManager}"
+custom.SetInitialView("Details", "Views.Detail");  // submit the initial view before the subtree loads
+```
+
+**Isolating scopes per member**: suppose the `Device` view is added to the `Tabs` zone under two registration keys, `Device/1` and `Device/2`, and declares a child zone with the fixed name `rji:ViewZone.Name="Details"`. Sharing the root manager would make the two `Details` zones collide by name; with `createScope: true`, each member gets its own manager so the same-named child zones stay isolated.
+
+```csharp
+IViewZoneManager child1 = root.ViewZones["Tabs"].AddView("Device/1", createScope: true);
+IViewZoneManager child2 = root.ViewZones["Tabs"].AddView("Device/2", createScope: true);
+child1.SetInitialView("Details", "Views.Detail");  // convenience overload
+child2.SetInitialView("Details", "Views.Detail");  // each Details stays isolated
+child1.ViewZones["Details"].NavigationService.NavigateTo("Views.Detail?id=1");  // zone navigation convenience overload
+IViewZone details = child1.ViewZones["Details"];  // visible only in this scope
 // Get the scope a view belongs to
 // context is the IViewZoneContext injected into the current member.
 IViewZoneManager myManager = context.Manager;  // this view's zone manager
@@ -985,9 +999,9 @@ IViewZone? myZone = context.ViewZone;  // the zone hosting this view
 object? fromScope = context.SharedContext;  // read the live value from the member scope
 ```
 
-> Same-named zones register independently in their own managers. Use `IViewZone.NavigationService` to subscribe to a specific zone instance.
+> Same-named zones register independently in their own managers: zone names are unique within a manager, while different managers may reuse the same name. Use `IViewZone.NavigationService` to subscribe to a specific zone instance.
 >
-> A manager created by `AddView(key, createScope: true)` is released with its member; when `createScope` is `false` the member shares the current manager. A view subtree can also select its manager explicitly with `rji:ViewZone.Manager`.
+> A manager created by `AddView(key, createScope: true)` is released with its member; when `createScope` is `false` the member shares the current manager, and an existing member returns its original manager. A view subtree can also select its manager explicitly with `rji:ViewZone.Manager`.
 
 Read a loaded zone from the UI thread. This example unregisters the zone at the end. To recreate the host instance, reload the host.
 

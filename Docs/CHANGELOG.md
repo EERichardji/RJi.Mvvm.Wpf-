@@ -16,6 +16,7 @@
 - 修正 `NavigationHistoryEntry` 与 `Timestamp` 的 XML 注释，移除「时间戳可在之后修正」等与实现不符的描述。
 - 澄清中英文手册中 `SharedContext`「单向」的含义：仅指共享对象引用由宿主单向下发，成员不能通过 `SharedContext` 替换区域共享对象；父页与成员持有同一实例，对象属性可由任一方修改并通过自身 `INotifyPropertyChanged` 同步，替换整个共享对象须设置 `IViewZone.Context` 或父 ViewModel 的绑定属性。
 - 将误置于「源码生成器」章节的 `CompositeCommand` 默认 `All` 与显式 `Any` 对照示例移回「组合多个子命令为单一入口」一节，中英文手册同步。
+- 补充中英文手册「隔离作用域与访问区域实例」一节：说明 `Device/1`、`Device/2` 是同一 `Device` 视图的两个注册键及其内部固定命名子区域 `Details` 的冲突来源，并增加 `CreateScope()` 主动创建独立管理器的示例代码。
 - GitHub 文档仓库 `EERichardji/RJi.Mvvm.Wpf-` 新增 `Demo/` 目录，并在根 `README.md`、`README.zh.md` 加入 Demo 入口；`.gitignore` 补充 Rider、WorkBuddy 等 IDE 与 AI 本地配置忽略规则。
 
 ### 示例

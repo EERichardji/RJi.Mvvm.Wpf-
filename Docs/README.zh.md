@@ -964,7 +964,7 @@ zone.ViewsStateChanged -= OnViewsStateChanged;
 | `void NavigateTo(string viewKey, INavigationParameters parameters)` | 带参数，无回调 |
 | `void NavigateTo(string viewKey, Action<INavigationResult> navigationCallback)` | 带回调，无参数 |
 
-`CreateScope()` 创建独立管理器。`AddView(key, createScope: true)` 为成员提供独立管理器。
+`CreateScope()` 创建独立管理器，供视图子树显式指定；`AddView(key, createScope: true)` 在加入成员时自动为成员创建独立管理器。
 
 ```csharp
 IViewZoneManager root = ServiceProvider.GetRequiredService<IViewZoneManager>();
@@ -973,11 +973,25 @@ IViewZoneManager root = ServiceProvider.GetRequiredService<IViewZoneManager>();
 IViewZone main = root.ViewZones["Main"];
 main.NavigationService.NavigateTo("Device.A");  // 只在该区域内导航，简化重载
 main.NavigationService.Journal.GoBack();  // 该区域独立的导航历史
-// 为父页成员创建独立管理器，其同名子区域互不影响
-IViewZoneManager child = root.ViewZones["Tabs"].AddView("Device/1", createScope: true);
-child.SetInitialView("Details", "Views.Detail");  // 简化重载
-child.ViewZones["Details"].NavigationService.NavigateTo("Views.Detail?id=1");  // 区域导航的简化重载
-IViewZone details = child.ViewZones["Details"];  // 只在此作用域可见
+```
+
+**主动创建作用域**：`CreateScope()` 返回拥有独立 `ViewZones` 的管理器。把它赋给视图子树（XAML 用 `rji:ViewZone.Manager`，代码用 `ViewZone.SetManager`），子树内的具名区域即归属该管理器，可与根管理器中的区域同名。
+
+```csharp
+IViewZoneManager custom = root.CreateScope();  // 独立管理器，拥有自己的 ViewZones
+ViewZone.SetManager(host, custom);  // 等效 XAML：rji:ViewZone.Manager="{Binding CustomManager}"
+custom.SetInitialView("Details", "Views.Detail");  // 在子树加载前提交初始视图
+```
+
+**成员隔离作用域**：假设 `Device` 视图以 `Device/1`、`Device/2` 两个注册键加入 `Tabs` 区域，该视图内部声明了固定名称 `rji:ViewZone.Name="Details"` 的子区域。若共用根管理器，两个实例的 `Details` 会因同名而冲突；使用 `createScope: true` 加入后，每个成员各自获得独立管理器，同名子区域互不干扰。
+
+```csharp
+IViewZoneManager child1 = root.ViewZones["Tabs"].AddView("Device/1", createScope: true);
+IViewZoneManager child2 = root.ViewZones["Tabs"].AddView("Device/2", createScope: true);
+child1.SetInitialView("Details", "Views.Detail");  // 简化重载
+child2.SetInitialView("Details", "Views.Detail");  // 各自的 Details 互不干扰
+child1.ViewZones["Details"].NavigationService.NavigateTo("Views.Detail?id=1");  // 区域导航的简化重载
+IViewZone details = child1.ViewZones["Details"];  // 只在此作用域可见
 // 在视图中取得所属作用域
 // context 是当前成员构造函数收到的 IViewZoneContext。
 IViewZoneManager myManager = context.Manager;  // 当前视图的区域管理器
@@ -985,9 +999,9 @@ IViewZone? myZone = context.ViewZone;  // 承载当前视图的区域
 object? fromScope = context.SharedContext;  // 通过成员作用域读取实时值
 ```
 
-> 同名区域在各自的管理器内独立注册。通过 `IViewZone.NavigationService` 订阅指定区域实例的导航事件。
+> 同名区域在各自的管理器内独立注册：同一管理器内区域名唯一，不同管理器可同名。通过 `IViewZone.NavigationService` 订阅指定区域实例的导航事件。
 >
-> `AddView(key, createScope: true)` 创建的成员管理器随成员一起释放；`createScope` 为 `false` 时成员共用当前管理器。视图子树也可用 `rji:ViewZone.Manager` 显式指定管理器。
+> `AddView(key, createScope: true)` 创建的成员管理器随成员一起释放；`createScope` 为 `false` 时成员共用当前管理器，同键成员已存在时返回其原有管理器。视图子树也可用 `rji:ViewZone.Manager` 显式指定管理器。
 
 在 UI 线程从已加载的区域读取状态。下例在末尾注销区域。如需再次创建宿主实例，请让宿主重新加载。
 
