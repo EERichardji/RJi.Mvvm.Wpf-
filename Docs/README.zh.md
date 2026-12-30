@@ -431,25 +431,14 @@ nav.NavigateTo("Main", "Views.A", null, result =>
 });
 ```
 
-> `services.LimitNavigationHistory(100)` 将每个区域的历史总条数限制为 100，包含当前项、后退项和前进项。前进与后退只在两栈之间移动条目，新记录会清空前进栈，超过上限时移除最早的条目。默认完整保留。`NavigationHistoryEntry` 是导航历史的条目，从导航回调里的 `result.Context.NavigationService?.Journal.BackStack` 或 `CurrentEntry` 取得（用法见[使用导航历史执行后退与前进](#使用导航历史执行后退与前进)）。它有两个构造重载：
-
-| 构造 | 说明 |
-| ---- | ---- |
-| `NavigationHistoryEntry(string viewZoneName, string viewKey, IReadOnlyParameters? parameters)` | 时间戳取 `DateTime.Now` |
-| `NavigationHistoryEntry(string viewZoneName, string viewKey, IReadOnlyParameters? parameters, DateTime timestamp)` | 指定时间戳（测试或历史恢复） |
-
-成员：`string ViewZoneName`、`string ViewKey`、`IReadOnlyParameters Parameters`（非空只读快照）、`DateTime Timestamp`。前进和后退按键恢复成员，已移除的成员按历史参数重建。
+> `services.LimitNavigationHistory(100)` 将每个区域的历史总条数限制为 100，包含当前项、后退项和前进项。前进与后退只在两栈之间移动条目，新记录会清空前进栈，超过上限时移除最早的条目。默认完整保留。`NavigationHistoryEntry` 是由导航引擎创建的只读历史条目，从导航回调里的 `result.Context.NavigationService?.Journal.BackStack` 或 `CurrentEntry` 取得（用法见[使用导航历史执行后退与前进](#使用导航历史执行后退与前进)）。成员：`string ViewZoneName`、`string ViewKey`、`IReadOnlyParameters Parameters`（非空只读快照）、`DateTime Timestamp`（创建时记录的本地时间，构造后不可变）。应用无需也不能自行创建条目或写入历史；前进和后退按键恢复成员，已移除的成员按历史参数重建。
 
 ---
 
-构造历史条目时可以使用默认时间戳或显式时间戳。下面在注册阶段将历史容量设为 100。
+在注册阶段设置历史容量；历史条目的遍历读取见上文示例。
 
 ```csharp
 services.LimitNavigationHistory(100);
-var input = new NavigationParameters("id=1");
-var entry = new NavigationHistoryEntry("Main", "Views.Home", input);
-var timestamped = new NavigationHistoryEntry("Main", "Views.Home", input, DateTime.UtcNow);
-Console.WriteLine(timestamped.Timestamp);
 ```
 
 ## 区域声明与配置

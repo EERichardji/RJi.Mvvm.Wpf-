@@ -431,25 +431,14 @@ nav.NavigateTo("Main", "Views.A", null, result =>
 });
 ```
 
-> `services.LimitNavigationHistory(100)` caps each zone at 100 total entries, including the current entry and entries in both directions. Going back or forward moves entries between stacks. Recording a new entry clears the forward stack and removes the oldest entry if the limit is exceeded. The default retains the full history. `NavigationHistoryEntry` is a history entry, obtained from `result.Context.NavigationService?.Journal.BackStack` or `CurrentEntry` in a navigation callback (see [Navigating back and forward with history](#navigating-back-and-forward-with-history)). It has two constructor overloads:
-
-| Constructor | Description |
-| ----------- | ----------- |
-| `NavigationHistoryEntry(string viewZoneName, string viewKey, IReadOnlyParameters? parameters)` | Timestamp defaults to `DateTime.Now` |
-| `NavigationHistoryEntry(string viewZoneName, string viewKey, IReadOnlyParameters? parameters, DateTime timestamp)` | Explicit timestamp (testing or history restore) |
-
-Members: `string ViewZoneName`, `string ViewKey`, `IReadOnlyParameters Parameters` (non-null, read-only snapshot), `DateTime Timestamp`. Back and forward restore the member by key and recreate it with recorded parameters if removed.
+> `services.LimitNavigationHistory(100)` caps each zone at 100 total entries, including the current entry and entries in both directions. Going back or forward moves entries between stacks. Recording a new entry clears the forward stack and removes the oldest entry if the limit is exceeded. The default retains the full history. `NavigationHistoryEntry` is a read-only history entry created by the navigation engine and obtained from `result.Context.NavigationService?.Journal.BackStack` or `CurrentEntry` in a navigation callback (see [Navigating back and forward with history](#navigating-back-and-forward-with-history)). Members: `string ViewZoneName`, `string ViewKey`, `IReadOnlyParameters Parameters` (non-null, read-only snapshot), `DateTime Timestamp` (local time recorded when the entry was created, immutable afterward). Applications neither create entries nor write to history; back and forward restore the member by key and recreate it with recorded parameters if removed.
 
 ---
 
-Construct a history entry with its default timestamp or supply one explicitly. Set the history capacity during registration.
+Set the history capacity during registration; see the example above for reading entries.
 
 ```csharp
 services.LimitNavigationHistory(100);
-var input = new NavigationParameters("id=1");
-var entry = new NavigationHistoryEntry("Main", "Views.Home", input);
-var timestamped = new NavigationHistoryEntry("Main", "Views.Home", input, DateTime.UtcNow);
-Console.WriteLine(timestamped.Timestamp);
 ```
 
 ## Zone declaration and configuration
