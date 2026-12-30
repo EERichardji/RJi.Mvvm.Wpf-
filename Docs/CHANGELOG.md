@@ -14,6 +14,7 @@
 
 - 中英文手册删除 `NavigationHistoryEntry` 的构造重载表与 `new NavigationHistoryEntry(...)` 示例，改为说明条目的只读来源、成员语义与不可变时间戳，保留 `LimitNavigationHistory(100)` 容量设置与遍历 `Journal.BackStack` 的示例。
 - 修正 `NavigationHistoryEntry` 与 `Timestamp` 的 XML 注释，移除「时间戳可在之后修正」等与实现不符的描述。
+- 澄清中英文手册中 `SharedContext`「单向」的含义：仅指共享对象引用由宿主单向下发，成员不能通过 `SharedContext` 替换区域共享对象；父页与成员持有同一实例，对象属性可由任一方修改并通过自身 `INotifyPropertyChanged` 同步，替换整个共享对象须设置 `IViewZone.Context` 或父 ViewModel 的绑定属性。
 - GitHub 文档仓库 `EERichardji/RJi.Mvvm.Wpf-` 新增 `Demo/` 目录，并在根 `README.md`、`README.zh.md` 加入 Demo 入口；`.gitignore` 补充 Rider、WorkBuddy 等 IDE 与 AI 本地配置忽略规则。
 
 ### 示例

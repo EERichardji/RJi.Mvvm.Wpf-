@@ -781,7 +781,7 @@ public partial class MainViewModel : ObservableObject
     rji:ViewZone.Context="{Binding CurrentDevice}" />
 ```
 
-成员视图通过 `SharedContext` 单向读取同一个 `DeviceInfo` 的 `DeviceName` 属性。
+成员视图通过 `SharedContext` 单向接收区域共享的对象引用，并读取同一个 `DeviceInfo` 的 `DeviceName` 属性。这里的「单向」指引用由宿主下发到成员，成员不能通过 `SharedContext` 替换整个共享对象；双方持有的是同一个 `DeviceInfo` 实例，任一方修改其属性都会通过对象自身的 `INotifyPropertyChanged` 同步给另一侧。
 
 ```csharp
 public partial class DeviceInfo : ObservableObject
@@ -795,7 +795,7 @@ public partial class DeviceInfo : ObservableObject
 <TextBlock Text="{Binding RelativeSource={RelativeSource Self}, Path=(rji:ViewZone.SharedContext).DeviceName}" />
 ```
 
-在 UI 线程通过区域实例读写 `Context`。赋值保留宿主绑定并回填 `CurrentDevice`，父 ViewModel 更新该属性时也会同步区域和成员。替换共享对象会触发区域的 `PropertyChanged`，属性名为 `Context`。例如，直接修改同一个 `DeviceInfo` 的 `DeviceName`，由该对象自己的 `INotifyPropertyChanged` 通知绑定方。宿主重新加载时，新区域实例读取宿主保留的值。成员可通过注入的 `IViewZoneContext.ViewZone` 和 `SharedContext` 读取所属区域和当前共享值。
+在 UI 线程通过区域实例读写 `Context`。赋值保留宿主绑定并回填 `CurrentDevice`，父 ViewModel 更新该属性时也会同步区域和成员。替换共享对象会触发区域的 `PropertyChanged`，属性名为 `Context`。例如，父页与成员修改同一个 `DeviceInfo` 的 `DeviceName` 时，由该对象自己的 `INotifyPropertyChanged` 通知绑定方；成员若需替换整个共享对象，应在 UI 线程设置 `IViewZone.Context`（或由父 ViewModel 更新 `CurrentDevice`），而非写入 `SharedContext`。宿主重新加载时，新区域实例读取宿主保留的值。成员可通过注入的 `IViewZoneContext.ViewZone` 和 `SharedContext` 读取所属区域和当前共享值。
 
 ```csharp
 void UpdateSharedContext(IViewZoneManager manager)

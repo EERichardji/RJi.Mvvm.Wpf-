@@ -781,7 +781,7 @@ public partial class MainViewModel : ObservableObject
     rji:ViewZone.Context="{Binding CurrentDevice}" />
 ```
 
-Member views use a one-way binding to read the `DeviceName` property of the same `DeviceInfo` through `SharedContext`.
+Member views receive the zone's shared object reference through a one-way `SharedContext` binding and read the `DeviceName` property of the same `DeviceInfo`. "One-way" applies only to the reference flowing from the host to members: a member cannot replace the zone's shared object through `SharedContext`. Both sides hold the same `DeviceInfo` instance, so a property change made by either side is reported to the other by that object's own `INotifyPropertyChanged`.
 
 ```csharp
 public partial class DeviceInfo : ObservableObject
@@ -795,7 +795,7 @@ public partial class DeviceInfo : ObservableObject
 <TextBlock Text="{Binding RelativeSource={RelativeSource Self}, Path=(rji:ViewZone.SharedContext).DeviceName}" />
 ```
 
-Read and write `Context` through the zone instance on the UI thread. Assigning it preserves the host binding and updates `CurrentDevice`. Changing the parent property also updates the zone and its members. Replacing the shared object raises the zone’s `PropertyChanged` for `Context`. For example, changing `DeviceName` on the same `DeviceInfo` is reported to bindings by that object’s own `INotifyPropertyChanged`. When the host reloads, the new zone instance reads the value retained by the host. Members can use the injected `IViewZoneContext.ViewZone` and `SharedContext` to read their zone and its current shared value.
+Read and write `Context` through the zone instance on the UI thread. Assigning it preserves the host binding and updates `CurrentDevice`. Changing the parent property also updates the zone and its members. Replacing the shared object raises the zone’s `PropertyChanged` for `Context`. For example, changing `DeviceName` on the same `DeviceInfo` from either the parent page or a member is reported to bindings by that object's own `INotifyPropertyChanged`; to replace the entire shared object, a member should set `IViewZone.Context` on the UI thread (or update `CurrentDevice` in the parent ViewModel) rather than writing to `SharedContext`. When the host reloads, the new zone instance reads the value retained by the host. Members can use the injected `IViewZoneContext.ViewZone` and `SharedContext` to read their zone and its current shared value.
 
 ```csharp
 void UpdateSharedContext(IViewZoneManager manager)
