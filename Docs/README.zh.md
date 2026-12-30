@@ -422,9 +422,11 @@ Console.WriteLine($"{success.Success}, {canceled.Canceled}, {failure.ErrorMessag
 
 框架找到区域后，可通过 `result.Context.NavigationService?.ViewZone` 访问所属区域，通过 `result.Context.NavigationService?.Journal` 访问区域历史。取消和未记录历史的导航也可访问同一个区域历史。
 
+> 普通 `NavigateTo` 仅在目标视图或 ViewModel 实现 `INavigationHistoryRecordingPolicy` 且 `RecordInHistory` 返回 `true` 时写入历史；未实现时不记录，详见[实现生命周期与复用策略](#实现生命周期与复用策略)。
+
 ```csharp
 var journal = manager.ViewZones["Main"].NavigationService.Journal;  // 直接取区域历史
-nav.NavigateTo("Main", "Views.A", null, result =>
+nav.NavigateTo("Main", "Views.A", null, result =>  // Views.A 需实现 INavigationHistoryRecordingPolicy 且返回 true 才记录历史
 {
     var history = result.Context.NavigationService?.Journal;
     if (history is { CanGoBack: true }) history.GoBack();  // 后退

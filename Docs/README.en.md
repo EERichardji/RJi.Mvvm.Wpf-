@@ -422,9 +422,11 @@ Console.WriteLine($"{success.Success}, {canceled.Canceled}, {failure.ErrorMessag
 
 Once the framework resolves the zone, use `result.Context.NavigationService?.ViewZone` to access the zone and `result.Context.NavigationService?.Journal` to access its history. Canceled navigation and navigation that adds no history entry still expose the same journal.
 
+> A regular `NavigateTo` records history only when the target View or its ViewModel implements `INavigationHistoryRecordingPolicy` and `RecordInHistory` returns `true`; without an implementation no entry is recorded. See [Implementing lifecycle and reuse policies](#implementing-lifecycle-and-reuse-policies).
+
 ```csharp
 var journal = manager.ViewZones["Main"].NavigationService.Journal;  // direct access to the zone history
-nav.NavigateTo("Main", "Views.A", null, result =>
+nav.NavigateTo("Main", "Views.A", null, result =>  // Views.A must implement INavigationHistoryRecordingPolicy and return true to record history
 {
     var history = result.Context.NavigationService?.Journal;
     if (history is { CanGoBack: true }) history.GoBack();  // back
