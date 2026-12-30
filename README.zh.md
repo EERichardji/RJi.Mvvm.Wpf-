@@ -20,9 +20,9 @@
 
 对话框窗口样式示例：[HandyControl (EN)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.handlycontrol.dialog.en.md) / [HandyControl (中文)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.handlycontrol.dialog.zh.md) · [MaterialDesignThemes (EN)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.materialdesign.dialog.en.md) / [MaterialDesignThemes (中文)](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/hosts/README.materialdesign.dialog.zh.md)
 
-## 3.1.0
+## 4.0.0
 
-3.1.0 是相对 3.0.0 的破坏性升级：导航迁移到命名区域与按视图隔离的 DI 作用域，新增成员 API、有序参数，并刷新了对话框结果。
+4.0.0 是相对 3.0.0 的破坏性升级：导航迁移到命名区域与按视图隔离的 DI 作用域，新增成员 API、有序参数，并刷新了对话框结果。
 
 - 三个内置适配器覆盖 `ContentControl`、`TabControl` 与 `ItemsControl`。前两者最多一个活动成员，`ItemsControl` 的全部成员同时活动。内置与自定义适配器共用 `IViewZoneHostAdapter`。通过 `AddViewZoneAdapter` 或 `[ViewZoneAdapter]` 按控件类型注册自定义适配器；查找先匹配运行时类型，再沿基类向上，同类型最后一次注册生效。`ListBox` 默认使用 `ItemsControl` 适配器；为相应列表类型注册基于 `SelectorViewZoneAdapterBase<TControl>` 的适配器，可支持单选及离开被否决时恢复原选择。
 - 通过 `IViewZoneManager` 按名称定位区域。每个区域以 `ViewZoneEntry.ViewKey` 标识成员，提供 `AddView`、`RemoveView` 与 `RemoveAllViews`，成员操作不写导航历史。清空区域先与活动成员确认再一次提交，保留区域注册、共享上下文与历史。`CreateScope()` 与 `AddView(viewKey, createScope: true)` 可隔离同名子区域。通过 `ViewsState` 或 `GetViewsState` 读取成员快照，在区域实例上订阅 `ViewsStateChanged`。
@@ -30,7 +30,7 @@
 - `INavigationLifecycle` 通过 `OnNavigationEntered` 与 `OnNavigationExiting` 报告进入与离开；`INavigationReusePolicy`、`INavigationRetentionPolicy` 与 `INavigationHistoryRecordingPolicy` 分别控制复用、保留与历史记录；`IConfirmNavigationRequest` 负责离开确认。
 - `NavigationParameters` 与 `DialogParameters` 是有序多值集合，索引器只读。`Add` 追加同键值，单值读取返回首项，`GetValues<T>` 按顺序读取重复键。导航在查询串值之后追加显式参数，完整注册键通过 `NavigationContext.ViewKey` 读取。入口参数可写，上下文、历史条目与对话框结果提供 `IReadOnlyParameters` 快照。
 - `Show` 与 `ShowDialog` 通过回调交付 `IDialogResult`；`ShowAsync` 与 `ShowDialogAsync` 在对话框作用域清理后返回结果。通过 `Button` 读取按钮选择，通过 `RequestClose` 或 `IDialogWindow.CloseResult` 提交 `DialogCloseResult`。`CloseAttemptFailed` 报告关闭确认阶段异常，此时对话框保持打开以便重试。导航与对话框结果均支持 `EnsureSuccess()`。
-- 在 XAML 中使用 `ViewZone.InitialView` 与 `ViewZone.Context` 声明初始视图与共享数据；使用 `DialogProperties.WindowStyle` 与 `DialogProperties.WindowStartupLocation` 自定义对话框宿主。XAML 命名空间 URI 保持 http://rji.mvvm.wpf/xaml。
+- 在 XAML 中使用 `ViewZone.InitialView` 与 `ViewZone.Context` 声明初始视图与共享数据；使用 `DialogProperties.WindowStyle` 与 `DialogProperties.WindowStartupLocation` 自定义对话框宿主。XAML 命名空间 URI 为 `http://rji.mvvm.wpf/xaml`（3.0.0 为 `http://rji.mvvm.wpf/views`），`rji` 前缀不变。C# 导出类型为 `RJi.Mvvm.Wpf.Navigation.Xaml.ViewZone` 与 `RJi.Mvvm.Wpf.Dialogs.Xaml.DialogProperties`，后者替代 3.0.0 的 `RJi.Mvvm.Wpf.Dialogs.XamlExports.Dialog`。
 
 [完整升级说明](https://github.com/EERichardji/RJi.Mvvm.Wpf-/blob/main/Docs/CHANGELOG.md) [GitHub 项目](https://github.com/EERichardji/RJi.Mvvm.Wpf-)
 

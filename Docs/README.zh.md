@@ -228,7 +228,7 @@ protected override void OnExit(ExitEventArgs e) => base.OnExit(e);  // 释放根
 ---
 
 ## 区域导航
-区域与导航 API 及其扩展方法同在 `RJi.Mvvm.Wpf.Navigation`。`ViewZone` 附加属性的 CLR 命名空间是 `RJi.Mvvm.Wpf.Navigation.Xaml`，XAML 仍使用 `http://rji.mvvm.wpf/xaml`。每个管理器有独立的区域集合，每个区域有自己的导航历史。从应用的服务容器解析 `IViewZoneManager` 可取得根管理器。在 View 或 ViewModel 中注入 `IViewZoneContext` 可取得所属管理器和区域。
+区域与导航 API 及其扩展方法同在 `RJi.Mvvm.Wpf.Navigation`。`ViewZone` 附加属性的 CLR 命名空间是 `RJi.Mvvm.Wpf.Navigation.Xaml`，XAML 使用 `http://rji.mvvm.wpf/xaml`（3.0.0 为 `http://rji.mvvm.wpf/views`）。每个管理器有独立的区域集合，每个区域有自己的导航历史。从应用的服务容器解析 `IViewZoneManager` 可取得根管理器。在 View 或 ViewModel 中注入 `IViewZoneContext` 可取得所属管理器和区域。
 
 ### 切换视图与设置初始页
 按注册键切换视图（复用或新建）。`SetInitialView` 设初始视图，跳过确认、不记历史、不触发离开钩子。

@@ -228,7 +228,7 @@ protected override void OnExit(ExitEventArgs e) => base.OnExit(e);  // dispose t
 ---
 
 ## Zone navigation
-The zone and navigation APIs and their extensions share `RJi.Mvvm.Wpf.Navigation`. The `ViewZone` attached properties live in the `RJi.Mvvm.Wpf.Navigation.Xaml` CLR namespace and use `http://rji.mvvm.wpf/xaml` in XAML. Each manager has its own zone collection, and each zone has its own navigation history. Resolve `IViewZoneManager` from the application service provider for the root manager. Inject `IViewZoneContext` into a View or ViewModel to access its manager and zone.
+The zone and navigation APIs and their extensions share `RJi.Mvvm.Wpf.Navigation`. The `ViewZone` attached properties live in the `RJi.Mvvm.Wpf.Navigation.Xaml` CLR namespace and use `http://rji.mvvm.wpf/xaml` in XAML (`http://rji.mvvm.wpf/views` in 3.0.0). Each manager has its own zone collection, and each zone has its own navigation history. Resolve `IViewZoneManager` from the application service provider for the root manager. Inject `IViewZoneContext` into a View or ViewModel to access its manager and zone.
 
 ### Switching views and setting the initial page
 Switches views by registration key (reuse or create). `SetInitialView` sets the initial view, skipping confirmation, history, and the exit hook.

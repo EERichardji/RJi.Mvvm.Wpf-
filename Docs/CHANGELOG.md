@@ -2,9 +2,9 @@
 
 本文件记录 `RJi.Mvvm.Wpf` 各版本的可观察变化，格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [3.1.0] — 2026-12-30
+## [4.0.0] — 2026-12-30
 
-> 从 3.0.0 升级。本节以已发布的 3.0.0（源码标签 `v3.0.0`）为基线，描述 3.1.0 的最终公开 API 与行为差异。中英文手册已同步。
+> 从 3.0.0 升级。本节以已发布的 3.0.0（源码标签 `v3.0.0`）为基线，描述 4.0.0 的最终公开 API 与行为差异。中英文手册已同步。
 
 ### 新增
 
@@ -31,7 +31,7 @@
 - `IDialogWindow.Result` 的关闭载荷迁移到 `DialogCloseResult? CloseResult`，应用可由窗口或 `IDialogCloseRequest.RequestClose` 提交 `DialogCloseResult`。关闭确认由可选的 `IConfirmDialogClose` 实现。`IDialogLifecycle` 保留打开与关闭通知，打开入参改为 `IDialogParameters`，注册对话框不再要求 ViewModel 实现生命周期接口。
 - `IHistoryRecordable` 改为 `INavigationHistoryRecordingPolicy`。原 `INavigationLifecycle` 的复用与保留判断分别由 `INavigationReusePolicy`、`INavigationRetentionPolicy` 提供，阶段方法改为 `OnNavigationEntered` 与 `OnNavigationExiting`。`IConfirmNavigationRequest` 继续负责离开确认。可选策略未实现时允许离开、复用和保留，历史记录由记录策略决定。
 - 导航公开 API 位于 `RJi.Mvvm.Wpf.Navigation`，扩展见 `ViewZoneManagerExtensions` 和 `ViewZoneNavigationServiceExtensions`。对话框扩展见 `RJi.Mvvm.Wpf.Dialogs.DialogServiceExtensions`，DI 注册扩展见 `RJi.Mvvm.Wpf.IoC.ServiceCollectionExtensions`。按名称传参时，导航注册、对话框内容注册和窗口注册分别使用 `viewKeys`、`viewKey` 和 `windowKey`。消息扩展统一为 `RJi.Mvvm.Wpf.Threading.DispatcherMessengerExtensions`。
-- XAML 导出类型为 `RJi.Mvvm.Wpf.Navigation.Xaml.ViewZone` 和 `RJi.Mvvm.Wpf.Dialogs.Xaml.DialogProperties`。对话框窗口样式与启动位置分别通过 `rji:DialogProperties.WindowStyle` 和 `rji:DialogProperties.WindowStartupLocation` 设置，XAML URI 仍为 `http://rji.mvvm.wpf/xaml`。跨模块内部工具归入 `RJi.Mvvm.Wpf.Internal`。
+- XAML 导出类型、CLR 命名空间与 XAML 命名空间 URI 均发生变更：`RJi.Mvvm.Wpf.ViewZone.XamlExports.ViewZone` 迁移到 `RJi.Mvvm.Wpf.Navigation.Xaml.ViewZone`；对话框附加属性类由 `RJi.Mvvm.Wpf.Dialogs.XamlExports.Dialog`（`Dialog.WindowStyle`、`Dialog.WindowStartupLocation`）更名为 `RJi.Mvvm.Wpf.Dialogs.Xaml.DialogProperties`（`rji:DialogProperties.WindowStyle`、`rji:DialogProperties.WindowStartupLocation`）。XAML 命名空间 URI 由 `http://rji.mvvm.wpf/views` 改为 `http://rji.mvvm.wpf/xaml`，前缀仍为 `rji`。跨模块内部工具归入 `RJi.Mvvm.Wpf.Internal`。
 
 ### 诊断
 
