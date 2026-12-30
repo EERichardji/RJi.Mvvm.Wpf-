@@ -230,6 +230,17 @@ protected override void OnExit(ExitEventArgs e) => base.OnExit(e);  // 释放根
 ## 区域导航
 区域与导航 API 及其扩展方法同在 `RJi.Mvvm.Wpf.Navigation`。`ViewZone` 附加属性的 CLR 命名空间是 `RJi.Mvvm.Wpf.Navigation.Xaml`，XAML 使用 `http://rji.mvvm.wpf/xaml`（3.0.0 为 `http://rji.mvvm.wpf/views`）。每个管理器有独立的区域集合，每个区域有自己的导航历史。从应用的服务容器解析 `IViewZoneManager` 可取得根管理器。在 View 或 ViewModel 中注入 `IViewZoneContext` 可取得所属管理器和区域。
 
+导航行为可通过以下可选接口定制，均由 View 或 ViewModel 实现；详细调用策略与示例见[实现生命周期与复用策略](#实现生命周期与复用策略)：
+
+| 接口 | 作用 |
+| ---- | ---- |
+| `INavigationLifecycle` | 进入/离开通知（`OnNavigationEntered` / `OnNavigationExiting`） |
+| `IConfirmNavigationRequest` | 离开前确认，可延迟答复 |
+| `INavigationReusePolicy` | 同键再次导航时复用还是替换成员 |
+| `INavigationRetentionPolicy` | 离开时是否保留成员（`KeepAlive`），不释放其 DI 作用域 |
+| `INavigationHistoryRecordingPolicy` | 是否写入导航历史 |
+| `INavigationActivity` | 发布视图是否为当前区域活动成员，详见[发布视图的活动状态](#发布视图的活动状态) |
+
 ### 切换视图与设置初始页
 按注册键切换视图（复用或新建）。`SetInitialView` 设初始视图，跳过确认、不记历史、不触发离开钩子。
 
@@ -1093,35 +1104,58 @@ device.IsActiveChanged += (_, _) => UpdateButtonState(device.IsActive);
 | `IConfirmNavigationRequest` | `void ConfirmNavigationRequest(NavigationContext ctx, Action<bool> callback)` | View 优先 | 离开前确认；可延迟答复，只答一次。无实现时默认允许离开 |
 | `INavigationHistoryRecordingPolicy` | `bool RecordInHistory { get; }` | 双方调用 AND | 两者都读取，任一 `false` 不记录；无实现时不记录 |
 
-「双方调用」与「双方接收」按对象身份（即 `ReferenceEquals` 引用的实例相等）去重：`DataContext` 为 View 自身时，同一个对象只处理一次。只有 ViewModel 实现时行为与单一实现相同。同一个区域内，每个键最多对应一个成员。复用与保留策略决定该成员是复用、替换还是移除。`ShouldReuseInstance` 与 `KeepAlive` 未实现时分别默认复用、保留离开的成员。初始导航、显式移除、`ItemsControl` 区域导航以及已被同键替换的离开成员均跳过 `KeepAlive`。前进与后退通过同一导航流程使用历史键及记录的参数。
+「双方调用」与「双方接收」按对象身份（即 `ReferenceEquals` 引用的实例相等）去重：`DataContext` 为 View 自身时，同一个对象只处理一次。只有 ViewModel 实现时行为与单一实现相同。同一个区域内，每个键最多对应一个成员。复用与保留策略决定该成员是复用、替换还是移除。初始导航、显式移除、`ItemsControl` 区域导航以及已被同键替换的离开成员均跳过 `KeepAlive`。前进与后退通过同一导航流程使用历史键及记录的参数。
 
 `INavigationLifecycle` 仅提供进入和离开通知。复用、保留和历史记录由各自的策略接口决定。`AddView` 不触发生命周期回调。`RemoveView` 移除活动成员时调用其 `OnNavigationExiting`，若选中接替成员则调用其 `OnNavigationEntered`。`RemoveAllViews` 对活动成员调用 `OnNavigationExiting`。
 
 ```csharp
 public class DetailViewModel : ObservableObject,
-    INavigationLifecycle,
-    INavigationReusePolicy,
-    INavigationRetentionPolicy,
-    IConfirmNavigationRequest,
-    INavigationHistoryRecordingPolicy
+    INavigationLifecycle,              // 进入/离开通知
+    INavigationReusePolicy,            // 同键再次导航时决定是否复用
+    INavigationRetentionPolicy,        // 离开时决定是否保留成员与 DI 作用域
+    IConfirmNavigationRequest,         // 离开前确认，可延迟答复
+    INavigationHistoryRecordingPolicy  // 决定是否写入导航历史
 {
-    public bool ShouldReuseInstance(NavigationContext ctx) => true;  // 与 View 的结果取 AND
-    public bool KeepAlive => true;  // View 未实现时才用此值
-    public bool RecordInHistory => true;  // 与 View 的结果取 AND
-    public void OnNavigationEntered(NavigationContext ctx) { }  // View 也实现时两者都收到
+    // INavigationReusePolicy：与 View 的结果取 AND；任一 false 即替换成员
+    public bool ShouldReuseInstance(NavigationContext ctx) => true;
+
+    // INavigationRetentionPolicy：View 未实现时才读此值
+    public bool KeepAlive => true;
+
+    // INavigationHistoryRecordingPolicy：与 View 的结果取 AND
+    public bool RecordInHistory => true;
+
+    // INavigationLifecycle：宿主切换后、提交历史及发出完成事件前调用；View 也实现时两者都收到
+    public void OnNavigationEntered(NavigationContext ctx) { }
+
+    // INavigationLifecycle：离开前调用；确认被否决或导航失败时不触发
     public void OnNavigationExiting(NavigationContext ctx) { }
 
+    // IConfirmNavigationRequest：可立即或稍后调用 callback，只答一次；false 取消本次导航
     public void ConfirmNavigationRequest(NavigationContext ctx, Action<bool> callback)
         => dialog.ShowDialog("Confirm", null, r => callback(r.Button == ButtonResult.Yes));
 }
-// View 也可实现同一接口；DataContext 指向自身时仍只处理一次。
+// View 也可实现同一接口；DataContext 指向自身时仍按引用相等只处理一次。
 public partial class DetailView : UserControl, INavigationLifecycle, INavigationReusePolicy
 {
-    public void OnNavigationEntered(NavigationContext ctx) { }
-    public void OnNavigationExiting(NavigationContext ctx) { }
-    public bool ShouldReuseInstance(NavigationContext ctx) => true;
+    public void OnNavigationEntered(NavigationContext ctx) { }        // INavigationLifecycle
+    public void OnNavigationExiting(NavigationContext ctx) { }        // INavigationLifecycle
+    public bool ShouldReuseInstance(NavigationContext ctx) => true;   // INavigationReusePolicy
 }
 ```
+
+未实现相应接口时的默认行为：
+
+| 接口 | 未实现时 |
+| ---- | ---- |
+| `INavigationLifecycle` | 不发出进入/离开通知 |
+| `IConfirmNavigationRequest` | 允许离开 |
+| `INavigationReusePolicy` | 复用同键成员 |
+| `INavigationRetentionPolicy` | 保留离开的成员，不释放其 DI 作用域 |
+| `INavigationHistoryRecordingPolicy` | 不写入导航历史（须实现并返回 `true` 才记录） |
+| `INavigationActivity` | 不写入 `IsActive`；组合命令须显式传入 `activitySource` 才能按活动状态过滤 |
+
+`INavigationActivity` 的单独示例见[发布视图的活动状态](#发布视图的活动状态)。
 
 ### 订阅导航开始与完成事件
 `IViewZoneNavigationService` 提供 `NavigationStarting` 和 `NavigationCompleted`。从 `manager.ViewZones["Main"].NavigationService` 获取区域导航服务，或在视图及 ViewModel 中从已注入的 `IViewZoneContext.ViewZone?.NavigationService` 获取。区域卸载后重新创建时，向新的实例订阅。事件在 UI 线程同步发出，完成事件先于结果回调。订阅者抛出的异常会写入 `Trace`，其他订阅者仍会收到事件。目标区域不存在时，通过 `NavigateTo` 的结果回调读取 `ViewZoneNotFound`。

@@ -230,6 +230,17 @@ protected override void OnExit(ExitEventArgs e) => base.OnExit(e);  // dispose t
 ## Zone navigation
 The zone and navigation APIs and their extensions share `RJi.Mvvm.Wpf.Navigation`. The `ViewZone` attached properties live in the `RJi.Mvvm.Wpf.Navigation.Xaml` CLR namespace and use `http://rji.mvvm.wpf/xaml` in XAML (`http://rji.mvvm.wpf/views` in 3.0.0). Each manager has its own zone collection, and each zone has its own navigation history. Resolve `IViewZoneManager` from the application service provider for the root manager. Inject `IViewZoneContext` into a View or ViewModel to access its manager and zone.
 
+Navigation behavior can be customized through the following optional interfaces, implemented by the View or its ViewModel. See [Implementing lifecycle and reuse policies](#implementing-lifecycle-and-reuse-policies) for dispatch rules and examples:
+
+| Interface | Role |
+| --------- | ---- |
+| `INavigationLifecycle` | Entry and exit notifications (`OnNavigationEntered` / `OnNavigationExiting`) |
+| `IConfirmNavigationRequest` | Confirm before leaving, with a deferred reply |
+| `INavigationReusePolicy` | Whether to reuse or replace the member on a repeat navigation to the same key |
+| `INavigationRetentionPolicy` | Whether to keep a departing member (`KeepAlive`) without releasing its DI scope |
+| `INavigationHistoryRecordingPolicy` | Whether to record the navigation in history |
+| `INavigationActivity` | Publish whether this view is the zone's active member; see [Publishing whether a view is active](#publishing-whether-a-view-is-active) |
+
 ### Switching views and setting the initial page
 Switches views by registration key (reuse or create). `SetInitialView` sets the initial view, skipping confirmation, history, and the exit hook.
 
@@ -1093,35 +1104,58 @@ These interfaces can be implemented by the View, the ViewModel, or both. The Dis
 | `IConfirmNavigationRequest` | `void ConfirmNavigationRequest(NavigationContext ctx, Action<bool> callback)` | View first | Confirm before leaving; may answer later, answer once. Allows leaving by default. |
 | `INavigationHistoryRecordingPolicy` | `bool RecordInHistory { get; }` | Both, AND | Both are read; any `false` skips recording; no implementation also skips recording |
 
-Both and Both, AND paths deduplicate by object identity (reference equality via `ReferenceEquals`): when `DataContext` is the View itself, the same object is handled once. A ViewModel-only implementation behaves the same as before. A key identifies at most one member in a zone. These policies control whether that member is reused, replaced, or removed. `ShouldReuseInstance` and `KeepAlive` default to reuse and retention when unimplemented. `KeepAlive` is skipped on initial navigation, explicit removal, navigation in an `ItemsControl` zone, and for a departing member already being replaced. Back and forward use the recorded key and parameters through the same navigation path.
+Both and Both, AND paths deduplicate by object identity (reference equality via `ReferenceEquals`): when `DataContext` is the View itself, the same object is handled once. A ViewModel-only implementation behaves the same as before. A key identifies at most one member in a zone. These policies control whether that member is reused, replaced, or removed. `KeepAlive` is skipped on initial navigation, explicit removal, navigation in an `ItemsControl` zone, and for a departing member already being replaced. Back and forward use the recorded key and parameters through the same navigation path.
 
 `INavigationLifecycle` provides entry and exit notifications. Separate policy interfaces govern reuse, retention, and history recording. `AddView` skips lifecycle callbacks. When `RemoveView` removes an active member, it calls `OnNavigationExiting` on that member and `OnNavigationEntered` on the replacement if one is selected. `RemoveAllViews` calls `OnNavigationExiting` on active members.
 
 ```csharp
 public class DetailViewModel : ObservableObject,
-    INavigationLifecycle,
-    INavigationReusePolicy,
-    INavigationRetentionPolicy,
-    IConfirmNavigationRequest,
-    INavigationHistoryRecordingPolicy
+    INavigationLifecycle,              // entry and exit notifications
+    INavigationReusePolicy,            // reuse or replace on a repeat navigation to the same key
+    INavigationRetentionPolicy,        // keep a departing member and its DI scope or not
+    IConfirmNavigationRequest,         // confirm before leaving, with a deferred reply
+    INavigationHistoryRecordingPolicy  // whether to record the navigation in history
 {
-    public bool ShouldReuseInstance(NavigationContext ctx) => true;  // ANDed with the View's result
-    public bool KeepAlive => true;  // used only when the View does not implement it
-    public bool RecordInHistory => true;  // ANDed with the View's result
-    public void OnNavigationEntered(NavigationContext ctx) { }  // both receive it when the View also implements it
+    // INavigationReusePolicy: ANDed with the View's result; any false replaces the member
+    public bool ShouldReuseInstance(NavigationContext ctx) => true;
+
+    // INavigationRetentionPolicy: used only when the View does not implement it
+    public bool KeepAlive => true;
+
+    // INavigationHistoryRecordingPolicy: ANDed with the View's result
+    public bool RecordInHistory => true;
+
+    // INavigationLifecycle: after the host switches, before history commits and the completion event
+    public void OnNavigationEntered(NavigationContext ctx) { }
+
+    // INavigationLifecycle: before leaving; skipped when confirmation is denied or navigation fails
     public void OnNavigationExiting(NavigationContext ctx) { }
 
+    // IConfirmNavigationRequest: call callback immediately or later, exactly once; false cancels navigation
     public void ConfirmNavigationRequest(NavigationContext ctx, Action<bool> callback)
         => dialog.ShowDialog("Confirm", null, r => callback(r.Button == ButtonResult.Yes));
 }
 // The View can implement the same interfaces; when DataContext points to itself, it is still handled once.
 public partial class DetailView : UserControl, INavigationLifecycle, INavigationReusePolicy
 {
-    public void OnNavigationEntered(NavigationContext ctx) { }
-    public void OnNavigationExiting(NavigationContext ctx) { }
-    public bool ShouldReuseInstance(NavigationContext ctx) => true;
+    public void OnNavigationEntered(NavigationContext ctx) { }       // INavigationLifecycle
+    public void OnNavigationExiting(NavigationContext ctx) { }       // INavigationLifecycle
+    public bool ShouldReuseInstance(NavigationContext ctx) => true;  // INavigationReusePolicy
 }
 ```
+
+Default behavior when an interface is not implemented:
+
+| Interface | Default |
+| --------- | ------- |
+| `INavigationLifecycle` | No entry or exit notifications |
+| `IConfirmNavigationRequest` | Leaving is allowed |
+| `INavigationReusePolicy` | The member with the same key is reused |
+| `INavigationRetentionPolicy` | The departing member is kept; its DI scope is not released |
+| `INavigationHistoryRecordingPolicy` | No history entry is recorded (implement and return `true` to record) |
+| `INavigationActivity` | `IsActive` is not set; a composite command needs an explicit `activitySource` to filter by activity |
+
+A separate `INavigationActivity` example appears in [Publishing whether a view is active](#publishing-whether-a-view-is-active).
 
 ### Subscribing to navigation starting and completion
 `IViewZoneNavigationService` exposes `NavigationStarting` and `NavigationCompleted`. Get the service from `manager.ViewZones["Main"].NavigationService` or from an injected `IViewZoneContext.ViewZone?.NavigationService` in a view or ViewModel. Subscribe to the new instance when a zone is unloaded and recreated. Events run synchronously on the UI thread, and completion is delivered before the result callback. Subscriber exceptions are written to `Trace`, and the remaining subscribers still receive the event. When the target zone does not exist, read `ViewZoneNotFound` from the `NavigateTo` result callback.
