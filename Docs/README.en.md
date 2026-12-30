@@ -1071,25 +1071,29 @@ device.IsActiveChanged += (_, _) => UpdateButtonState(device.IsActive);
 
 See [CompositeCommand](#aggregating-child-commands-into-one-entry) for the command-group usage.
 
-> `IsActive` is set by the zone on the UI thread after a successful switch; a canceled or failed switch preserves the previous state. Writing the property only changes state — use navigation to switch views. When both the View and its ViewModel implement it, both targets are updated, deduplicated by object identity; when `DataContext` is the View itself, it is updated once. A singleton ViewModel shared by multiple active views is `true` if any view is active.
+> `IsActive` is set by the zone on the UI thread after a successful switch; a canceled or failed switch preserves the previous state. Writing the property only changes state — use navigation to switch views. When both the View and its ViewModel implement it, both targets are updated, deduplicated by object identity (`ReferenceEquals`); when `DataContext` is the View itself, it is updated once. A singleton ViewModel shared by multiple active views is `true` if any view is active.
 
 ---
 
 ## Navigation policies and events
 
 ### Implementing lifecycle and reuse policies
-These interfaces can be implemented by the View, the ViewModel, or both. When both implement one, each member is handled as follows:
+These interfaces can be implemented by the View, the ViewModel, or both. The Dispatch column describes how both implementations are handled:
+
+- **Both**: the interface is called (or the state update is applied) on both the View and its ViewModel.
+- **Both, AND**: both implementations are read and their results are combined with logical AND; any `false` rejects.
+- **View first**: only one implementation is used; the ViewModel is read only when the View does not implement it.
 
 | Interface | Member | Dispatch | Description |
 | --------- | ------ | -------- | ----------- |
 | `INavigationLifecycle` | `void OnNavigationEntered(NavigationContext ctx)` / `void OnNavigationExiting(NavigationContext ctx)` | Both | `OnNavigationExiting` runs before the host switches. `OnNavigationEntered` runs after the switch and before history commits and the completion event. |
 | `INavigationReusePolicy` | `bool ShouldReuseInstance(NavigationContext ctx)` | Both, AND | Both are read; any `false` replaces the member |
-| `INavigationActivity` | `bool IsActive { get; set; }` + `event EventHandler? IsActiveChanged` | Both | Both targets are updated, already deduplicated by identity |
-| `INavigationRetentionPolicy` | `bool KeepAlive { get; }` | One, View first | ViewModel is read only when the View does not implement it |
-| `IConfirmNavigationRequest` | `void ConfirmNavigationRequest(NavigationContext ctx, Action<bool> callback)` | One, View first | Confirm before leaving; may answer later, answer once. Allows leaving by default. |
+| `INavigationActivity` | `bool IsActive { get; set; }` + `event EventHandler? IsActiveChanged` | Both | Both targets are updated, deduplicated by object identity |
+| `INavigationRetentionPolicy` | `bool KeepAlive { get; }` | View first | ViewModel is read only when the View does not implement it |
+| `IConfirmNavigationRequest` | `void ConfirmNavigationRequest(NavigationContext ctx, Action<bool> callback)` | View first | Confirm before leaving; may answer later, answer once. Allows leaving by default. |
 | `INavigationHistoryRecordingPolicy` | `bool RecordInHistory { get; }` | Both, AND | Both are read; any `false` skips recording; no implementation also skips recording |
 
-Both-dispatch and both-update paths deduplicate by object identity: when `DataContext` is the View itself, the same object is handled once. A ViewModel-only implementation behaves the same as before. A key identifies at most one member in a zone. These policies control whether that member is reused, replaced, or removed. `ShouldReuseInstance` and `KeepAlive` default to reuse and retention when unimplemented. `KeepAlive` is skipped on initial navigation, explicit removal, navigation in an `ItemsControl` zone, and for a departing member already being replaced. Back and forward use the recorded key and parameters through the same navigation path.
+Both and Both, AND paths deduplicate by object identity (reference equality via `ReferenceEquals`): when `DataContext` is the View itself, the same object is handled once. A ViewModel-only implementation behaves the same as before. A key identifies at most one member in a zone. These policies control whether that member is reused, replaced, or removed. `ShouldReuseInstance` and `KeepAlive` default to reuse and retention when unimplemented. `KeepAlive` is skipped on initial navigation, explicit removal, navigation in an `ItemsControl` zone, and for a departing member already being replaced. Back and forward use the recorded key and parameters through the same navigation path.
 
 `INavigationLifecycle` provides entry and exit notifications. Separate policy interfaces govern reuse, retention, and history recording. `AddView` skips lifecycle callbacks. When `RemoveView` removes an active member, it calls `OnNavigationExiting` on that member and `OnNavigationEntered` on the replacement if one is selected. `RemoveAllViews` calls `OnNavigationExiting` on active members.
 

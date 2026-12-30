@@ -1071,25 +1071,29 @@ device.IsActiveChanged += (_, _) => UpdateButtonState(device.IsActive);
 
 与命令组配合的用法见 [CompositeCommand（组合命令）](#组合多个子命令为单一入口)。
 
-> `IsActive` 由区域在切换成功后于 UI 线程更新；取消或失败时保留原状态。写该属性只改状态，切换视图请用导航接口。View 与 ViewModel 都实现时两个目标都更新，按对象身份去重；`DataContext` 为 View 自身时只更新一次。单例 ViewModel 被多视图共用时，任一视图活动即为 `true`。
+> `IsActive` 由区域在切换成功后于 UI 线程更新；取消或失败时保留原状态。写该属性只改状态，切换视图请用导航接口。View 与 ViewModel 都实现时两个目标都更新，按对象身份（`ReferenceEquals`）去重；`DataContext` 为 View 自身时只更新一次。单例 ViewModel 被多视图共用时，任一视图活动即为 `true`。
 
 ---
 
 ## 导航策略与事件
 
 ### 实现生命周期与复用策略
-下列接口可由 View 或 ViewModel 实现，也可两者都实现。两者都实现时按成员分别处理：
+下列接口可由 View 或 ViewModel 实现，也可两者都实现。表中「调用策略」说明两者都实现时的处理方式：
+
+- **双方调用**：View 与 ViewModel 各调用一次；标 `AND` 时两个返回结果取逻辑与，任一 `false` 即否决。
+- **双方接收**：View 与 ViewModel 都收到通知或状态更新。
+- **View 优先**：只取一个实现，View 实现时不再读 ViewModel。
 
 | 接口 | 成员 | 调用策略 | 说明 |
 | ---- | ---- | ---- | ---- |
-| `INavigationLifecycle` | `void OnNavigationEntered(NavigationContext ctx)` / `void OnNavigationExiting(NavigationContext ctx)` | 双调 | 离开前调用 `OnNavigationExiting`。宿主切换后、提交历史及发出完成事件前调用 `OnNavigationEntered`。 |
-| `INavigationReusePolicy` | `bool ShouldReuseInstance(NavigationContext ctx)` | 双调 AND | 两者都读取，任一 `false` 即替换成员 |
-| `INavigationActivity` | `bool IsActive { get; set; }` + `event EventHandler? IsActiveChanged` | 双收 | 两个目标都更新，已按身份去重 |
-| `INavigationRetentionPolicy` | `bool KeepAlive { get; }` | 二选一，View 优先 | View 未实现时才读 ViewModel |
-| `IConfirmNavigationRequest` | `void ConfirmNavigationRequest(NavigationContext ctx, Action<bool> callback)` | 二选一，View 优先 | 离开前确认；可延迟答复，只答一次。无实现时默认允许离开 |
-| `INavigationHistoryRecordingPolicy` | `bool RecordInHistory { get; }` | 双调 AND | 两者都读取，任一 `false` 不记录；无实现时不记录 |
+| `INavigationLifecycle` | `void OnNavigationEntered(NavigationContext ctx)` / `void OnNavigationExiting(NavigationContext ctx)` | 双方调用 | 离开前调用 `OnNavigationExiting`。宿主切换后、提交历史及发出完成事件前调用 `OnNavigationEntered`。 |
+| `INavigationReusePolicy` | `bool ShouldReuseInstance(NavigationContext ctx)` | 双方调用 AND | 两者都读取，任一 `false` 即替换成员 |
+| `INavigationActivity` | `bool IsActive { get; set; }` + `event EventHandler? IsActiveChanged` | 双方接收 | 两个目标都更新，已按对象身份去重 |
+| `INavigationRetentionPolicy` | `bool KeepAlive { get; }` | View 优先 | View 未实现时才读 ViewModel |
+| `IConfirmNavigationRequest` | `void ConfirmNavigationRequest(NavigationContext ctx, Action<bool> callback)` | View 优先 | 离开前确认；可延迟答复，只答一次。无实现时默认允许离开 |
+| `INavigationHistoryRecordingPolicy` | `bool RecordInHistory { get; }` | 双方调用 AND | 两者都读取，任一 `false` 不记录；无实现时不记录 |
 
-双调与双收按对象身份去重：`DataContext` 为 View 自身时同一对象只处理一次。只有 ViewModel 实现时行为与单一实现相同。同一个区域内，每个键最多对应一个成员。复用与保留策略决定该成员是复用、替换还是移除。`ShouldReuseInstance` 与 `KeepAlive` 未实现时分别默认复用、保留离开的成员。初始导航、显式移除、`ItemsControl` 区域导航以及已被同键替换的离开成员均跳过 `KeepAlive`。前进与后退通过同一导航流程使用历史键及记录的参数。
+「双方调用」与「双方接收」按对象身份（即 `ReferenceEquals` 引用的实例相等）去重：`DataContext` 为 View 自身时，同一个对象只处理一次。只有 ViewModel 实现时行为与单一实现相同。同一个区域内，每个键最多对应一个成员。复用与保留策略决定该成员是复用、替换还是移除。`ShouldReuseInstance` 与 `KeepAlive` 未实现时分别默认复用、保留离开的成员。初始导航、显式移除、`ItemsControl` 区域导航以及已被同键替换的离开成员均跳过 `KeepAlive`。前进与后退通过同一导航流程使用历史键及记录的参数。
 
 `INavigationLifecycle` 仅提供进入和离开通知。复用、保留和历史记录由各自的策略接口决定。`AddView` 不触发生命周期回调。`RemoveView` 移除活动成员时调用其 `OnNavigationExiting`，若选中接替成员则调用其 `OnNavigationEntered`。`RemoveAllViews` 对活动成员调用 `OnNavigationExiting`。
 
