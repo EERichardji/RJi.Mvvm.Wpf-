@@ -1268,7 +1268,7 @@ IDialogResult modal = await dialogs.ShowDialogAsync(viewKey, requestParameters, 
 ```
 
 ### 实现生命周期与关闭策略
-对话框数据上下文可独立实现以下三个接口。没有关闭确认策略时默认允许关闭。各阶段优先使用当前宿主上下文中的对应接口，缺失时使用该接口的回退对象。
+对话框数据上下文可独立实现以下三个可选接口。各阶段优先使用当前窗口的数据上下文，缺失时回退到内容视图的数据上下文；表中的 `IDialogWindow` 由窗口实现。
 
 | 接口 | 成员 | 说明 |
 | ---- | ---- | ---- |
@@ -1282,23 +1282,43 @@ IDialogResult modal = await dialogs.ShowDialogAsync(viewKey, requestParameters, 
 | | `void Show()`、`bool? ShowDialog()`、`void Close()` | 窗口行为 |
 
 ```csharp
-public partial class ConfirmVM : ObservableObject, IDialogLifecycle, IDialogCloseRequest
+public partial class ConfirmVM : ObservableObject,
+    IDialogLifecycle,       // 显示前接收参数、关闭后清理
+    IDialogCloseRequest,    // 请求关闭
+    IConfirmDialogClose     // 关闭前确认，可否决
 {
     [ObservableProperty]
     private string _message = "";
+
+    // IDialogCloseRequest：可后台触发，框架在 UI 线程处理
     public event Action<DialogCloseResult> RequestClose = delegate { };
+
+    // IDialogLifecycle：窗口显示前在 UI 线程调用
     public void OnDialogOpening(IDialogParameters p) => Message = p.GetValue<string>("message") ?? "";
+
+    // IDialogLifecycle：窗口关闭后调用，用于清理
     public void OnDialogClosed() { }
 
-    private void Confirm() => RequestClose(new DialogCloseResult(ButtonResult.Yes));
+    // IConfirmDialogClose：返回 false 阻止关闭，窗口保持打开
+    public bool CanCloseDialog() => true;
+
+    private void Confirm() => RequestClose(new DialogCloseResult(ButtonResult.Yes));  // 提交关闭载荷
 }
 public partial class MyDialogWindow : Window, IDialogWindow
 {
     public MyDialogWindow() => InitializeComponent();
-    public DialogCloseResult? CloseResult { get; set; }
+    public DialogCloseResult? CloseResult { get; set; }  // 窗口提交给服务的关闭载荷
 }
 // services.AddDialogWindow<MyDialogWindow>(); 注册后用 windowKey 指定
 ```
+
+未实现相应接口时的默认行为：
+
+| 接口 | 未实现时 |
+| ---- | ---- |
+| `IDialogLifecycle` | 不调用 `OnDialogOpening` / `OnDialogClosed` |
+| `IDialogCloseRequest` | ViewModel 无法通过 `RequestClose` 请求关闭，可由窗口 `Close()`、`DialogResult` 或 `CloseResult` 关闭 |
+| `IConfirmDialogClose` | 允许关闭（等价于 `CanCloseDialog()` 返回 `true`） |
 
 `RequestClose` 接收 `DialogCloseResult`。视图模型在关闭时提交按钮选择和返回参数。
 

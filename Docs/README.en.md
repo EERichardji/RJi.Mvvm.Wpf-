@@ -1268,7 +1268,7 @@ IDialogResult modal = await dialogs.ShowDialogAsync(viewKey, requestParameters, 
 ```
 
 ### Implementing lifecycle and close policies
-A dialog data context can implement each of these three interfaces independently. Closing is allowed by default. Each stage uses the current window data context when it implements the required interface and otherwise uses the fallback for that interface.
+A dialog data context can implement each of these three optional interfaces independently. Each stage uses the current window data context when it implements the required interface and otherwise falls back to the content view's data context; `IDialogWindow` in the table is implemented by the window.
 
 | Interface | Members | Description |
 | --------- | ------- | ----------- |
@@ -1282,23 +1282,43 @@ A dialog data context can implement each of these three interfaces independently
 | | `void Show()`, `bool? ShowDialog()`, `void Close()` | Window behaviors |
 
 ```csharp
-public partial class ConfirmVM : ObservableObject, IDialogLifecycle, IDialogCloseRequest
+public partial class ConfirmVM : ObservableObject,
+    IDialogLifecycle,       // receive parameters before opening, clean up after close
+    IDialogCloseRequest,    // request closing
+    IConfirmDialogClose     // confirm or veto closing
 {
     [ObservableProperty]
     private string _message = "";
+
+    // IDialogCloseRequest: may fire in the background; handled on the UI thread
     public event Action<DialogCloseResult> RequestClose = delegate { };
+
+    // IDialogLifecycle: called on the UI thread before the window shows
     public void OnDialogOpening(IDialogParameters p) => Message = p.GetValue<string>("message") ?? "";
+
+    // IDialogLifecycle: called after the window closes, for cleanup
     public void OnDialogClosed() { }
 
-    private void Confirm() => RequestClose(new DialogCloseResult(ButtonResult.Yes));
+    // IConfirmDialogClose: returning false prevents closing and keeps the window open
+    public bool CanCloseDialog() => true;
+
+    private void Confirm() => RequestClose(new DialogCloseResult(ButtonResult.Yes));  // submit the close payload
 }
 public partial class MyDialogWindow : Window, IDialogWindow
 {
     public MyDialogWindow() => InitializeComponent();
-    public DialogCloseResult? CloseResult { get; set; }
+    public DialogCloseResult? CloseResult { get; set; }  // close payload submitted by the window
 }
 // services.AddDialogWindow<MyDialogWindow>(); then select via windowKey
 ```
+
+Default behavior when an interface is not implemented:
+
+| Interface | Default |
+| --------- | ------- |
+| `IDialogLifecycle` | `OnDialogOpening` and `OnDialogClosed` are not called |
+| `IDialogCloseRequest` | The ViewModel cannot request closing via `RequestClose`; the window can still close via `Close()`, `DialogResult`, or `CloseResult` |
+| `IConfirmDialogClose` | Closing is allowed (equivalent to `CanCloseDialog()` returning `true`) |
 
 `RequestClose` takes a `DialogCloseResult`. The view model submits the button choice and return parameters when it requests closing.
 
